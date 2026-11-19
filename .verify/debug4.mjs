@@ -1,0 +1,28 @@
+import puppeteer from 'puppeteer-core';
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const OUT = 'E:\\quoder\\work\\earth-timemachine\\.verify\\shots';
+const URL = process.argv[2] || 'http://localhost:4173/';
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-webgl'] });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const errs = [];
+const p = await browser.newPage(); await p.setViewport({ width: 1440, height: 900 });
+p.on('pageerror', e => errs.push('PE: ' + e.message));
+p.on('console', m => { if (m.type() === 'error') errs.push('CE: ' + m.text().slice(0, 120)); });
+await p.goto(URL, { waitUntil: 'networkidle2', timeout: 60000 });
+await p.waitForFunction('window.__app && window.__app.map.loaded()', { timeout: 45000 });
+await sleep(1000);
+await p.click('#intro-start'); await p.evaluate(() => window.__app.showTheater('aral'));
+await p.waitForFunction('window.__app.mapB && window.__app.mapB.isSourceLoaded("wayback")', { timeout: 45000 }).catch(() => {});
+await sleep(3000); // let base tiles settle so sockets are free
+await p.click('#tool-heatmap');
+const got = await p.waitForFunction('window.__app.map.getLayer("heatmap") && window.__app.map.getLayoutProperty("heatmap","visibility")==="visible"', { timeout: 25000 }).then(() => true).catch(() => false);
+await sleep(1200);
+const active = await p.evaluate(() => document.getElementById('tool-heatmap').classList.contains('active'));
+console.log('heat layer visible:', got, 'button active:', active);
+await p.screenshot({ path: OUT + '\\68-heat-settled-on.png' });
+await p.click('#tool-heatmap'); await sleep(600);
+const off = await p.evaluate(() => window.__app.map.getLayoutProperty('heatmap', 'visibility'));
+console.log('heat after off:', off);
+await p.screenshot({ path: OUT + '\\69-heat-settled-off.png' });
+console.log('ERRORS:', errs.length ? errs.slice(0, 6) : 'none');
+await browser.close();

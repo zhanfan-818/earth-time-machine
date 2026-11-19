@@ -3,6 +3,16 @@ dist/
 submission/
 tianchi-post.md
 .verify/shots/
+.verify/paleo-src/
+.verify/paleo-eq/
+.verify/paleo-user/
+.verify/paleo-globes/
+.verify/life-src/
+.verify/ml617/
+.verify/incoming/
+.verify/tiles/
+.verify/served.jpg
+.verify/preview.log
 .verify/ai-e2e-payload.json
 .verify/ai-e2e-pair.jpg
 *.zip

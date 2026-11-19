@@ -1,0 +1,21 @@
+import puppeteer from 'puppeteer-core';
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const URL = process.argv[2] || 'http://localhost:4173/';
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-webgl'] });
+const p = await browser.newPage(); await p.setViewport({ width: 1440, height: 900 });
+await p.goto(URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+await p.waitForFunction('document.getElementById("loading").classList.contains("hidden")', { timeout: 60000 });
+const shellReadyAt = await p.evaluate(() => Math.round(performance.now()));
+await p.waitForFunction('window.__app && window.__app.map && window.__app.map.loaded()', { timeout: 60000 });
+const mapLoadedAt = await p.evaluate(() => Math.round(performance.now()));
+await p.waitForFunction('window.__app.map.areTilesLoaded()', { timeout: 60000 }).catch(() => {});
+const tilesLoadedAt = await p.evaluate(() => Math.round(performance.now()));
+const m = await p.evaluate(() => {
+  const nav = performance.getEntriesByType('navigation')[0];
+  const res = performance.getEntriesByType('resource').map(r => ({ n: r.name.split('/').pop().slice(0, 40), start: Math.round(r.startTime), dur: Math.round(r.duration), kb: Math.round((r.transferSize || 0) / 1024) }));
+  return { ttfb: Math.round(nav.responseStart), dcl: Math.round(nav.domContentLoadedEventEnd), load: Math.round(nav.loadEventEnd), res };
+});
+console.log('URL', URL);
+console.log('ttfb', m.ttfb, 'dcl', m.dcl, 'load', m.load, 'shellReady(loading hidden)', shellReadyAt, 'mapLoaded', mapLoadedAt, 'tilesLoaded', tilesLoadedAt);
+console.log('resources:'); for (const r of m.res) console.log('  ', r.start + 'ms', r.dur + 'ms', r.kb + 'kB', r.n);
+await browser.close();

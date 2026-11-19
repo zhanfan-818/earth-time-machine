@@ -1,0 +1,31 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'fs';
+const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+const OUT = 'E:\\quoder\\work\\earth-timemachine\\.verify\\shots';
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-webgl'] });
+const page = await browser.newPage();
+await page.setViewport({ width: 1440, height: 900 });
+const errs = []; const failed = [];
+page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+page.on('pageerror', e => errs.push('PE: ' + e.message));
+page.on('requestfailed', r => failed.push(r.url() + ' :: ' + r.failure()?.errorText));
+page.on('response', r => { if (r.status() >= 400) failed.push('HTTP ' + r.status() + ' ' + r.url()); });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+await page.goto('http://localhost:5173/', { waitUntil: 'networkidle2' });
+await page.waitForFunction('window.__app && window.__app.map', { timeout: 30000 });
+await page.click('#intro-start');
+// 等待 globe 瓦片
+await page.waitForFunction('window.__app.map.isSourceLoaded("wayback")', { timeout: 25000 }).catch(() => console.log('globe src timeout'));
+await sleep(1500);
+await page.screenshot({ path: OUT + '\\10-globe-fixed.png' });
+console.log('globe loaded:', await page.evaluate(() => window.__app.map.loaded()));
+// 咸海对比
+await page.evaluate(() => window.__app.showTheater('aral'));
+await page.waitForFunction('window.__app.mapB && window.__app.mapB.isSourceLoaded("wayback") && window.__app.map.isSourceLoaded("wayback")', { timeout: 25000 }).catch(() => console.log('compare src timeout'));
+await sleep(2000);
+await page.screenshot({ path: OUT + '\\11-aral-fixed.png' });
+const dbg = await page.evaluate(() => ({ aLoaded: window.__app.map.isSourceLoaded('wayback'), bLoaded: window.__app.mapB?.isSourceLoaded('wayback'), aTiles: window.__app.map.style?.sourceCaches?.wayback?._tiles ? Object.keys(window.__app.map.style.sourceCaches.wayback._tiles).length : 'n/a' }));
+console.log('compare:', JSON.stringify(dbg));
+console.log('ERRS:', errs.slice(0, 6));
+console.log('FAILED:', failed.slice(0, 10));
+await browser.close();

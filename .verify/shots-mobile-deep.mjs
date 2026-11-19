@@ -1,0 +1,25 @@
+import puppeteer from 'puppeteer-core';
+import { readFileSync } from 'node:fs';
+const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const OUT = 'E:/quoder/work/earth-timemachine/.verify/shots';
+const PNG = readFileSync('E:/quoder/work/earth-timemachine/.verify/tile.png');
+const HOSTS = ['wayback-usw2.maptiles.arcgis.com', 'wayback-a.maptiles.arcgis.com', 'wayback-b.maptiles.arcgis.com'];
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-webgl'] });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const p = await browser.newPage(); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+await p.setRequestInterception(true);
+p.on('request', req => { const u = req.url(); if (HOSTS.some(h => u.includes(h))) req.respond({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: PNG }); else req.continue(); });
+await p.goto('http://localhost:4175/', { waitUntil: 'networkidle2', timeout: 60000 });
+await p.waitForFunction('window.__app && window.__app.map.loaded()', { timeout: 45000 });
+await p.click('#intro-deeptime'); await sleep(2500);
+await p.evaluate(() => document.querySelector('.deep-period[data-id="jurassic"]').click());
+await sleep(1800);
+await p.screenshot({ path: `${OUT}/129-mobile-deep-card.png` });
+await p.click('#sidebar-toggle'); await sleep(600);
+await p.screenshot({ path: `${OUT}/130-mobile-deep-sidebar.png` });
+const rects = await p.evaluate(() => {
+  const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return { t: Math.round(b.top), b: Math.round(b.bottom), l: Math.round(b.left), r: Math.round(b.right) }; };
+  return { sidebar: r('#sidebar'), bar: r('#deeptime-bar'), card: r('#context-card') };
+});
+console.log(JSON.stringify(rects));
+await browser.close();

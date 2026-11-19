@@ -1,0 +1,302 @@
+{
+  "verifiedAt": "2026-11-12T06:31:58.890Z",
+  "endpoint": "https://wayback-usw2.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile",
+  "early": {
+    "num": "10",
+    "date": "2014-02-20"
+  },
+  "late": {
+    "num": "43291",
+    "date": "2026-10-29"
+  },
+  "totalReleases": 198,
+  "theaters": [
+    {
+      "id": "hkzm",
+      "name": "珠海·港珠澳大桥",
+      "lat": 22.285,
+      "lon": 113.76,
+      "z": 12,
+      "x": 3342,
+      "y": 1787,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 7522,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 3264,
+        "effectiveRelease": "63116",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "shenzhen",
+      "name": "深圳城市扩张",
+      "lat": 22.545,
+      "lon": 114.06,
+      "z": 11,
+      "x": 1672,
+      "y": 892,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 26345,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 20017,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "pudong",
+      "name": "上海浦东",
+      "lat": 31.235,
+      "lon": 121.5,
+      "z": 11,
+      "x": 1715,
+      "y": 836,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 33496,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 20638,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "aral",
+      "name": "咸海干涸",
+      "lat": 45,
+      "lon": 60,
+      "z": 8,
+      "x": 170,
+      "y": 92,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": "error:ECONNRESET",
+        "bytes": 0
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 10846,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "palm",
+      "name": "迪拜棕榈岛",
+      "lat": 25.112,
+      "lon": 55.139,
+      "z": 12,
+      "x": 2675,
+      "y": 1752,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 11325,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 16720,
+        "effectiveRelease": "63116",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "amazon",
+      "name": "亚马逊砍伐前线",
+      "lat": -10.5,
+      "lon": -62.5,
+      "z": 9,
+      "x": 167,
+      "y": 271,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 22437,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 19757,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "glacier",
+      "name": "哥伦比亚冰川退缩",
+      "lat": 61.15,
+      "lon": -146.9,
+      "z": 10,
+      "x": 94,
+      "y": 290,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 23851,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 18536,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "vegas",
+      "name": "拉斯维加斯扩张",
+      "lat": 36.17,
+      "lon": -115.14,
+      "z": 11,
+      "x": 368,
+      "y": 803,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 30141,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 24926,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "tengger",
+      "name": "腾格里沙漠光伏",
+      "lat": 37.55,
+      "lon": 105,
+      "z": 11,
+      "x": 1621,
+      "y": 793,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 17577,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 14297,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "sanxia",
+      "name": "三峡库区",
+      "lat": 30.823,
+      "lon": 111.003,
+      "z": 11,
+      "x": 1655,
+      "y": 839,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 23438,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 19121,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "coal",
+      "name": "霍林河露天煤矿",
+      "lat": 45.53,
+      "lon": 119.65,
+      "z": 11,
+      "x": 1704,
+      "y": 732,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 24071,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 19810,
+        "effectiveRelease": "7110",
+        "redirectedFrom": "43291"
+      }
+    },
+    {
+      "id": "quake",
+      "name": "土耳其地震灾后重建",
+      "lat": 37.575,
+      "lon": 36.92,
+      "z": 12,
+      "x": 2468,
+      "y": 1586,
+      "early": {
+        "requested": "10",
+        "date": "2014-02-20",
+        "status": 200,
+        "bytes": 32515,
+        "effectiveRelease": "10"
+      },
+      "late": {
+        "requested": "43291",
+        "date": "2026-10-29",
+        "status": 200,
+        "bytes": 22035,
+        "effectiveRelease": "63116",
+        "redirectedFrom": "43291"
+      }
+    }
+  ]
+}
