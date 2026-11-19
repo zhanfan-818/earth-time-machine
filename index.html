@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>地球时光机 · 可触摸的地球记忆</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <meta name="description" content="拖动时间，在 198 期全球卫星历史影像间滑动对照任意地点的今昔变迁；跟随郑和、麦哲伦等传奇航线，重走他们走过的路。一座可触摸的沉浸式地理课堂。" />
+  <meta name="theme-color" content="#05070b" />
+  <meta name="color-scheme" content="dark" />
+  <link rel="preconnect" href="https://wayback-usw2.maptiles.arcgis.com" crossorigin />
+  <link rel="dns-prefetch" href="https://wayback-usw2.maptiles.arcgis.com" />
+  <link rel="dns-prefetch" href="https://photon.komoot.io" />
+  <meta name="application-name" content="地球时光机" />
+  <meta name="keywords" content="地球时光机,卫星历史影像,Esri World Imagery Wayback,今昔对比,遥感入门,传奇航线,地理课堂" />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="zh_CN" />
+  <meta property="og:site_name" content="地球时光机" />
+  <meta property="og:title" content="地球时光机 · 可触摸的地球记忆" />
+  <meta property="og:description" content="拖动时间看地表十余年变迁，跟随传奇航线重走他们走过的路。基于 198 期全球卫星历史影像的沉浸式地理学习教具。" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="地球时光机 · 可触摸的地球记忆" />
+  <meta name="twitter:description" content="拖动时间，滑动对照任意地点的今昔卫星影像；跟随传奇航线，重走他们走过的路。" />
+</head>
+<body>
+  <div id="app">
+    <div id="map-wrap">
+      <div id="map"></div>
+      <div id="mapB" class="hidden"></div>
+      <div id="voyager-layer"></div>
+      <div id="swipe-handle" class="hidden" tabindex="0" role="slider" aria-label="今昔对比滑杆：左侧为早期影像，右侧为晚期影像" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="拖动滑杆对照两期影像，也可用 ← → 方向键微调">
+        <div class="swipe-line"></div>
+        <div class="swipe-grip" aria-hidden="true">&#9666;&#9656;</div>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span>
+        <span class="brand-text">地球时光机<small>EARTH TIME MACHINE</small></span>
+      </div>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="search-icon"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        <input id="search-input" type="text" placeholder="搜索任意地点，即时生成今昔对比…" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="搜索任意地点，即时生成今昔影像对比" />
+        <div id="search-results" class="hidden" role="group" aria-label="地点搜索结果"></div>
+      </div>
+      <button id="btn-compare" class="btn btn-compare" title="切换双时相对比" aria-label="切换双时相对比模式"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 2.5v19"/></svg><span>对比</span></button>
+      <button id="btn-deeptime" class="btn btn-deeptime" title="切换地球演化（深时）模式" aria-label="切换地球演化深时模式" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M12 10.5a1.5 1.5 0 1 0 1.5 1.5"/><path d="M21 3l-4.5 4.5"/></svg><span>地球演化</span></button>
+    </header>
+
+    <button id="sidebar-toggle" class="sidebar-toggle" title="展开/收起目录" aria-label="展开或收起探索目录" aria-controls="sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>目录</span></button>
+    <aside id="sidebar" class="sidebar" aria-label="探索目录">
+      <nav class="sidebar-tabs" aria-label="目录分类">
+        <button class="sidebar-tab active" data-panel="panel-theaters">变化剧场</button>
+        <button class="sidebar-tab" data-panel="panel-routes">传奇航线</button>
+        <button class="sidebar-tab" data-panel="panel-deeptime">地球演化</button>
+        <button class="sidebar-tab" data-panel="panel-life">生物变迁</button>
+        <button class="sidebar-tab" data-panel="panel-about">关于</button>
+      </nav>
+      <div id="panel-theaters" class="sidebar-panel" role="region" aria-label="变化剧场">
+        <p class="panel-hint">精选地表变迁，一键俯冲直达。每个剧场都配有解说、课程知识点与动手判读小任务。</p>
+        <div id="theater-list"></div>
+      </div>
+      <div id="panel-routes" class="sidebar-panel hidden" role="region" aria-label="传奇航线">
+        <p class="panel-hint">跟随传奇重走他们走过的路：完整级逐站今昔对比，轻量级球面航行＋关键港口对比。</p>
+        <div id="route-list"></div>
+      </div>
+      <div id="panel-deeptime" class="sidebar-panel hidden" role="region" aria-label="地球演化">
+        <p class="panel-hint">从 46 亿年前的岩浆海到人类文明：点击纪元，看大陆漂移、生物变迁与关键事件。古地理图为科学复原示意。</p>
+        <div id="deeptime-list"></div>
+      </div>
+      <div id="panel-life" class="sidebar-panel hidden" role="region" aria-label="生物变迁">
+        <p class="panel-hint">从最早的生命到智人：20 个生物演化重大事件。点击事件跳转到对应时期，看当时的海陆与生态。年代为通用约值。</p>
+        <div id="life-list"></div>
+      </div>
+      <div id="panel-about" class="sidebar-panel hidden" role="region" aria-label="关于地球时光机">
+        <div class="about">
+          <h3>地球时光机</h3>
+          <p>不只看地貌怎么变，也跟着传奇走一遍他们走过的路。</p>
+          <p>以全球多期卫星影像为底座：拖动时间，看见十余年地表变迁；以精选剧场提供叙事与学习锚点；以现场搜索回应任意地点的好奇；以传奇航线把人文故事重新铺回地球表面。</p>
+          <h4>与 Google Earth Timelapse 的不同</h4>
+          <p>① 亚米级商业影像，城市与工程尺度清晰可辨；② 任意地点、任意两期可交互滑动对照，而非固定视频；③ 人工审校的中文叙事与航线内容层；④ 数字地球—俯冲—对比的完整探索动线。</p>
+          <h4>学习锚点</h4>
+          <p>每个剧场挂一个课程知识点与一个可动手的判读小任务，可直接用于地理课堂与遥感入门学习。</p>
+          <h4>数据与合规</h4>
+          <p>底图：Esri World Imagery Wayback（2014 至今，198 个版本），署名使用。本产品为教学演示用途，非官方测绘成果；不绘制国界线。航线为公开史料复原示意。AI 生成内容均已明示。</p>
+          <h4>地球演化（深时模式）数据</h4>
+          <p id="about-paleo" class="about-cite"></p>
+          <p>生物复原图来自 Wikimedia Commons 公开授权作品（CC BY / BY-SA），逐图署名见各纪元卡片。深时讲解由 AI 依据公开科研资料撰写，未接入实时模型，年代为国际地层委员会通用约值。</p>
+          <p class="about-team">2026 Qoder 高校创造力大赛 · StudyHack 赛道</p>
+        </div>
+      </div>
+    </aside>
+
+    <div id="compare-controls" class="compare-controls hidden" role="group" aria-label="双时相对比控制">
+      <div class="compare-side compare-early">
+        <span id="early-label" class="compare-label" aria-hidden="true"></span>
+        <select id="early-select" class="compare-select" aria-label="左侧早期影像版本" title="选择左侧（早期）影像版本"></select>
+      </div>
+      <div class="compare-side compare-late">
+        <span id="late-label" class="compare-label" aria-hidden="true"></span>
+        <select id="late-select" class="compare-select" aria-label="右侧晚期影像版本" title="选择右侧（晚期）影像版本"></select>
+        <button id="compare-exit" class="btn btn-exit" title="退出对比" aria-label="退出对比模式">&#10005; 退出</button>
+      </div>
+    </div>
+
+    <section id="context-card" class="context-card hidden" aria-label="地点与航线详情"></section>
+
+    <div id="timeline-bar" class="timeline-bar" role="group" aria-label="影像时间轴"></div>
+
+    <div id="deeptime-bar" class="deeptime-bar hidden" role="group" aria-label="地球演化时间轴">
+      <div class="deep-controls">
+        <button id="deep-play" class="timeline-play" title="播放大陆漂移与时间变迁" aria-label="播放大陆漂移与时间变迁">&#9654;</button>
+        <button id="deep-prev" class="btn" title="上一个纪元" aria-label="上一个纪元">&#9664;</button>
+        <button id="deep-next" class="btn" title="下一个纪元" aria-label="下一个纪元">&#9654;&#9654;</button>
+        <div class="deep-readout"><span id="deep-name"></span><span id="deep-ma" class="deep-ma"></span></div>
+        <button id="deep-exit" class="btn btn-exit" title="退出深时模式" aria-label="退出深时模式">&#10005; 退出深时</button>
+      </div>
+      <div id="deep-strip" class="deep-strip"></div>
+      <div id="deep-note" class="deep-note"></div>
+    </div>
+
+    <div id="route-controls" class="route-controls hidden" role="group" aria-label="航线跟随控制">
+      <span id="route-progress" class="route-progress" aria-live="polite"></span>
+      <button id="route-prev" class="btn" title="上一站" aria-label="上一站">&#9664;</button>
+      <button id="route-play" class="btn" title="自动播放" aria-label="自动播放航线，再次点击暂停">&#9654;</button>
+      <button id="route-next" class="btn" title="下一站" aria-label="下一站">&#9654;&#9654;</button>
+      <button id="route-exit" class="btn btn-exit" title="退出航行" aria-label="退出航线跟随">&#10005;</button>
+    </div>
+
+    <div class="tools" role="group" aria-label="地图工具">
+      <button id="tool-measure" class="tool" title="测距工具" aria-label="测距：在地图上点击两点量算距离"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5 16.5 3 21 7.5 7.5 21z"/><path d="M7.5 12l2 2M10.5 9l2 2M13.5 6l2 2"/></svg></button>
+      <button id="tool-heatmap" class="tool" title="变化热区" aria-label="变化热区：叠加显示地表变化强度"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button>
+      <button id="tool-zoomin" class="tool" title="放大" aria-label="放大地图">+</button>
+      <button id="tool-zoomout" class="tool" title="缩小" aria-label="缩小地图">&minus;</button>
+      <button id="tool-globe" class="tool" title="回到数字地球" aria-label="回到数字地球全景"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></button>
+      <button id="tool-help" class="tool" title="关于" aria-label="关于地球时光机">?</button>
+    </div>
+
+    <div id="ai-panel" class="ai-panel hidden" role="region" aria-label="AI 即时解说">
+      <div class="ai-head">
+        <span>AI 即时解说</span>
+        <button id="ai-close" class="card-close" title="关闭" aria-label="关闭 AI 解说面板">&times;</button>
+      </div>
+      <div id="ai-body" class="ai-body" aria-live="polite"></div>
+    </div>
+
+    <div id="intro" class="intro">
+      <div class="intro-inner">
+        <p class="intro-kicker">EARTH TIME MACHINE <span id="intro-span"></span></p>
+        <h1>地球时光机</h1>
+        <p class="intro-tag">拖动时间，看地表如何改写自己；<br />跟随传奇，重走他们走过的路。</p>
+        <dl class="intro-stats">
+          <div><dt id="stat-releases">–</dt><dd>期卫星影像</dd></div>
+          <div><dt id="stat-theaters">–</dt><dd>个变化剧场</dd></div>
+          <div><dt id="stat-routes">–</dt><dd>条传奇航线</dd></div>
+          <div><dt id="stat-deep">46亿年</dt><dd>地球生命周期</dd></div>
+        </dl>
+        <div class="intro-actions">
+          <button id="intro-deeptime" class="btn btn-deep">探寻地球的生命周期 · 46 亿年深时之旅</button>
+          <button id="intro-start" class="btn">自由探索数字地球（地图数据2014-2026）</button>
+        </div>
+        <p class="intro-note">底图 Esri World Imagery Wayback · 教学演示用途，非官方测绘成果</p>
+      </div>
+    </div>
+
+    <div id="loading" class="loading" role="status" aria-live="polite">正在加载地球记忆…</div>
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <footer class="compliance" aria-label="数据署名与合规声明">
+      底图：Esri World Imagery Wayback © Esri, Maxar, Earthstar Geographics ｜ 教学演示用途，非官方测绘成果 ｜ 航线为公开史料复原示意 ｜ AI 生成内容已明示
+    </footer>
+
+    <noscript>
+      <div class="intro" style="z-index: 70; background: #05070b;">
+        <div class="intro-inner">
+          <h1>需要启用 JavaScript</h1>
+          <p class="intro-tag">地球时光机是一座会转动的数字地球，<br />卫星影像、时间轴与航线都要靠 JavaScript 才能加载。</p>
+          <p class="intro-note">请在浏览器设置中允许本站运行脚本（或临时关闭脚本拦截插件）后刷新页面；建议使用较新版本的 Chrome、Edge、Firefox 或 Safari，并确认已开启 WebGL 与硬件加速。</p>
+          <p class="intro-note">底图 Esri World Imagery Wayback · 教学演示用途，非官方测绘成果</p>
+        </div>
+      </div>
+    </noscript>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

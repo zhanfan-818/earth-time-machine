@@ -1,0 +1,11 @@
+node_modules/
+dist/
+submission/
+tianchi-post.md
+.verify/shots/
+.verify/ai-e2e-payload.json
+.verify/ai-e2e-pair.jpg
+*.zip
+.*.qoder.site
+.DS_Store
+Thumbs.db
