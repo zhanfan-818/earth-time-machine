@@ -39,3 +39,41 @@ export function debounce(fn, ms) {
   let t;
   return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
 }
+
+export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// 流体胶囊形变 / 共享元素展开：从源盒子平滑流动到目标盒子，圆角与尺寸无缝过渡。
+export function morphFrom(node, from, opts = {}) {
+  if (!from || reducedMotion() || !node.animate) return null;
+  const to = node.getBoundingClientRect();
+  if (!to.width || !to.height || !from.width || !from.height) return null;
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const sx = Math.max(0.04, from.width / to.width);
+  const sy = Math.max(0.04, from.height / to.height);
+  const rTo = getComputedStyle(node).borderRadius;
+  const base = opts.base ? opts.base + ' ' : '';
+  node.style.animation = 'none';
+  const anim = node.animate([
+    { transform: `${base}translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, borderRadius: opts.radius ?? '999px', opacity: 0.35 },
+    { transform: `${base}translate(0px, 0px) scale(1, 1)`, borderRadius: rTo, opacity: 1 },
+  ], { duration: opts.duration ?? 380, easing: 'cubic-bezier(0.22, 0.9, 0.3, 1)' });
+  anim.onfinish = () => { node.style.animation = ''; };
+  return anim;
+}
+
+// 反向收缩回源盒子（共享元素返回）
+export function morphTo(node, to, opts = {}) {
+  if (!to || reducedMotion() || !node.animate) return null;
+  const from = node.getBoundingClientRect();
+  if (!from.width || !from.height || !to.width || !to.height) return null;
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  const sx = Math.max(0.04, to.width / from.width);
+  const sy = Math.max(0.04, to.height / from.height);
+  node.style.animation = 'none';
+  return node.animate([
+    { transform: 'translate(0px, 0px) scale(1, 1)', opacity: 1 },
+    { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`, borderRadius: opts.radius ?? '12px', opacity: 0 },
+  ], { duration: opts.duration ?? 260, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' });
+}

@@ -1,4 +1,9 @@
 node_modules/
+.env
+.env.*
+!.env.example
+.verify/browser-runtime/
+.verify/downloads/
 dist/
 submission/
 tianchi-post.md

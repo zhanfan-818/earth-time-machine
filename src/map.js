@@ -49,6 +49,9 @@ function buildStyle(release) {
 }
 
 export function createMap(container, release, opts = {}) {
+  const nav = globalThis.navigator;
+  const lowEnd = [nav?.deviceMemory, nav?.hardwareConcurrency].some(value => value > 0 && value <= 4);
+  const pixelRatio = opts.mapOptions?.pixelRatio ?? globalThis.devicePixelRatio ?? 1;
   const map = new maplibregl.Map({
     container,
     style: buildStyle(release),
@@ -61,7 +64,12 @@ export function createMap(container, release, opts = {}) {
     maxZoom: 19,
     minZoom: 1,
     fadeDuration: 200,
-    ...opts.mapOptions
+    maxTileCacheSize: lowEnd ? 128 : 256,
+    // MapLibre 6.18 MapOptions 支持此项，缩放时取消落后层级的待加载瓦片。
+    cancelPendingTileRequestsWhileZooming: true,
+    ...opts.mapOptions,
+    // 未知/高配设备不覆盖 MapLibre 原生 DPR；低端即便调用方指定也不超过 1.5。
+    ...(lowEnd ? { pixelRatio: Math.min(pixelRatio, 1.5) } : {})
   });
   map.on('style.load', () => {
     map.setProjection({ type: 'globe' });
@@ -70,9 +78,14 @@ export function createMap(container, release, opts = {}) {
 }
 
 export function setMapRelease(map, release) {
+  const template = tileTemplate(release);
   for (const id of ['wayback', 'wayback-base']) {
     const src = map.getSource(id);
-    if (src && src.setTiles) src.setTiles([tileTemplate(release)]);
+    if (!src?.setTiles) continue;
+    // 比较当前 source，而不是记住上一次 release：外部 setStyle/setTiles 后仍能恢复。
+    const tiles = src.serialize?.().tiles ?? src.tiles;
+    if (tiles?.length === 1 && tiles[0] === template) continue;
+    src.setTiles([template]);
   }
 }
 
@@ -81,15 +94,20 @@ const MOBILE_SUBJECT_LIFT = 0.24;
 
 // 手机端详情卡占据下半屏：把目标点抬到卡片上方的可见区域
 export function subjectOffset() {
-  return window.innerWidth < MOBILE_BREAKPOINT ? [0, -Math.round(window.innerHeight * MOBILE_SUBJECT_LIFT)] : [0, 0];
+  const viewport = globalThis.window;
+  return viewport && viewport.innerWidth < MOBILE_BREAKPOINT ? [0, -Math.round(viewport.innerHeight * MOBILE_SUBJECT_LIFT)] : [0, 0];
+}
+
+export function motionDuration(ms) {
+  return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : ms;
 }
 
 export function flyTo(map, { coords, zoom, pitch = 0, bearing = 0, offset = [0, 0] }, duration = 2600) {
-  map.flyTo({ center: coords, zoom, pitch, bearing, offset, duration, essential: true, curve: 1.42 });
+  map.flyTo({ center: coords, zoom, pitch, bearing, offset, duration: motionDuration(duration), curve: 1.42 });
 }
 
 export function fitBounds(map, bounds, padding = 80, duration = 2000) {
-  map.fitBounds(bounds, { padding, duration, pitch: 0, bearing: 0 });
+  map.fitBounds(bounds, { padding, duration: motionDuration(duration), pitch: 0, bearing: 0 });
 }
 
 // 大圆弧插值（球面 slerp），用于海上航线
