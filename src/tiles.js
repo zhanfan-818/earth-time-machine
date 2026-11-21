@@ -32,8 +32,8 @@ const blocks = new Map();
 function loadBlock(release, z, top, left) {
   const key = `${release}/${z}/${top}/${left}`;
   const cached = blocks.get(key);
-  if (cached) return cached;
-  if (blocks.size >= MAX_CACHED_BLOCKS) blocks.clear();
+  if (cached) { blocks.delete(key); blocks.set(key, cached); return cached; }
+  if (blocks.size >= MAX_CACHED_BLOCKS) blocks.delete(blocks.keys().next().value);
   const size = Math.min(BLOCK_SIZE, 2 ** z);
   const pending = fetch(`${PRIMARY_HOST}${SERVICE_PATH}/MapServer/tilemap/${release}/${z}/${top}/${left}/${size}/${size}`, { signal: AbortSignal.timeout(TILEMAP_TIMEOUT_MS) })
     .then(res => (res.ok ? res.json() : null))
@@ -65,15 +65,22 @@ async function resolveRelease(release, z, y, x) {
  * @returns {Promise<Response>}
  */
 export async function fetchTile(release, z, y, x, { signal, priority = 'auto' } = {}) {
+  signal?.throwIfAborted();
   const resolved = await resolveRelease(release, z, y, x);
+  signal?.throwIfAborted();
   const host = TILE_HOSTS[(x + y) % TILE_HOSTS.length];
+  const requestSignal = signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000);
+  const options = { mode: 'cors', signal: requestSignal, priority };
   let res;
   try {
-    res = await fetch(tileHref(host, resolved, z, y, x), { mode: 'cors', signal, priority });
+    res = await fetch(tileHref(host, resolved, z, y, x), options);
   } catch (error) {
-    if (signal?.aborted || host === PRIMARY_HOST) throw error;
-    // 分流域名不可达时退回主域名
-    res = await fetch(tileHref(PRIMARY_HOST, resolved, z, y, x), { mode: 'cors', signal, priority });
+    if (requestSignal.aborted || host === PRIMARY_HOST) throw error;
+  }
+  if ((!res || res.status >= 500) && host !== PRIMARY_HOST) {
+    await res?.body?.cancel();
+    requestSignal.throwIfAborted();
+    res = await fetch(tileHref(PRIMARY_HOST, resolved, z, y, x), options);
   }
   if (!res.ok) throw new Error(`tile ${release}/${z}/${y}/${x} responded ${res.status}`);
   return res;

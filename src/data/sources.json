@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "interpretationVerifiedAt": "2026-11-20",
+    "note": "统一来源目录：依据本任务已读取并核验的公开资料整理；accessedAt 为资料查阅记录日期，不是影像拍摄日或历史事件核验日。AI辅助整理的学习问题/依据原稿与列示资料，非新增实测。各 scope 限定支持范围，不构成对原稿逐条事实、数值、历史站点或原图的认证。"
+  },
+  "imagery": [
+    {
+      "title": "Esri · Using World Imagery Wayback",
+      "url": "https://community.esri.com/t5/arcgis-living-atlas-blog/using-world-imagery-wayback/ba-p/887220",
+      "scope": "影像档案方法：Wayback 日期是底图档案版本发布日期而非各地拍摄日；比较须留意色彩、阴影、云与配准差异。不证明任何剧场变化或历史站点故事。",
+      "accessedAt": "2026-11-20"
+    },
+    {
+      "title": "Esri · World Imagery（Data Appliance 2023）",
+      "url": "https://doc.arcgis.com/en/data-appliance/2023/maps/world-imagery.htm",
+      "scope": "底图判读边界：影像分辨率与资料条件因地区而异，不能把局部清晰度推广到全球；不引用覆盖数字，也不用于证明历史事件。",
+      "accessedAt": "2026-11-20"
+    }
+  ],
+  "chronology": [
+    {
+      "title": "ICS · The ICS International Chronostratigraphic Chart（Cohen et al., 2013）",
+      "url": "https://stratigraphy.org/ICSchart/Cohen2013_Episodes.pdf",
+      "scope": "年代地层表与近似数值、非比例编排的解释背景；这是既有文献，不作为本项目各边界值已更新至最新标准的证明。原稿年代未据此替换。",
+      "accessedAt": "2026-11-20"
+    },
+    {
+      "title": "USGS · Fact Sheet 2026–3023",
+      "url": "https://pubs.usgs.gov/fs/2026/3023/fs20263023.pdf",
+      "scope": "年代单位说明：Ma 表示百万年前；不据此认证本项目每个事件的数值或发生先后。",
+      "accessedAt": "2026-11-20"
+    }
+  ],
+  "evolution": [
+    {
+      "title": "Natural History Museum · How dinosaurs evolved into birds",
+      "url": "https://www.nhm.ac.uk/discover/how-dinosaurs-evolved-into-birds.html",
+      "scope": "鸟类属于恐龙演化支系，化石证据可推动复原修订；不是对生物插画姿态、颜色或全部生命条目的逐项认证。",
+      "accessedAt": "2026-11-20"
+    },
+    {
+      "title": "Natural History Museum · Origin of life on Earth",
+      "url": "https://www.nhm.ac.uk/discover/origin-of-life-on-earth.html",
+      "scope": "生命演化的证据边界及鱼到四足动物过渡的审慎表述；不以形态过渡直接指定祖先后裔关系，也不为原稿全部年代背书。",
+      "accessedAt": "2026-11-20"
+    },
+    {
+      "title": "Natural History Museum · The Triassic Period: the rise of the dinosaurs",
+      "url": "https://www.nhm.ac.uk/discover/the-triassic-period-the-rise-of-the-dinosaurs.html",
+      "scope": "二叠纪末生态重创与多因素背景、三叠纪生态恢复的学习参考；不认证原稿灭绝比例或统一恢复时长。",
+      "accessedAt": "2026-11-20"
+    }
+  ],
+  "paleogeography": [
+    {
+      "title": "EarthByte · PaleoDEM resource: Scotese and Wright (2018)",
+      "url": "https://www.earthbyte.org/paleodem-resource-scotese-and-wright-2018/",
+      "scope": "古地理重建是依据资料估计的模型，不是古代卫星实测；不证明用户所供 AI 贴图逐项采用该数据，也不认证贴图岸线、冰盖或色彩。",
+      "accessedAt": "2026-11-20"
+    }
+  ]
+}

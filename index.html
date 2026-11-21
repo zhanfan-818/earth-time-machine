@@ -28,7 +28,7 @@
       <div id="map"></div>
       <div id="mapB" class="hidden"></div>
       <div id="voyager-layer"></div>
-      <div id="swipe-handle" class="hidden" tabindex="0" role="slider" aria-label="今昔对比滑杆：左侧为早期影像，右侧为晚期影像" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="拖动滑杆对照两期影像，也可用 ← → 方向键微调">
+      <div id="swipe-handle" class="hidden" tabindex="0" role="slider" aria-label="今昔对比滑杆：分割线一侧为早期影像，另一侧为晚期影像；可调分割角度" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="拖动滑杆对照两期影像；← → 微调位置；Shift+拖动、滚轮或 ↑ ↓ 调节分割角度（Shift 精调），双击或按 0 恢复竖直">
         <div class="swipe-line"></div>
         <div class="swipe-grip" aria-hidden="true">&#9666;&#9656;</div>
       </div>
@@ -55,6 +55,7 @@
         <button class="sidebar-tab" data-panel="panel-routes">传奇航线</button>
         <button class="sidebar-tab" data-panel="panel-deeptime">地球演化</button>
         <button class="sidebar-tab" data-panel="panel-life">生物变迁</button>
+        <button class="sidebar-tab" data-panel="panel-notebook">观测笔记</button>
         <button class="sidebar-tab" data-panel="panel-about">关于</button>
       </nav>
       <div id="panel-theaters" class="sidebar-panel" role="region" aria-label="变化剧场">
@@ -73,20 +74,27 @@
         <p class="panel-hint">从最早的生命到智人：20 个生物演化重大事件。点击事件跳转到对应时期，看当时的海陆与生态。年代为通用约值。</p>
         <div id="life-list"></div>
       </div>
+      <div id="panel-notebook" class="sidebar-panel hidden" role="region" aria-label="本地观测笔记"></div>
       <div id="panel-about" class="sidebar-panel hidden" role="region" aria-label="关于地球时光机">
         <div class="about">
           <h3>地球时光机</h3>
           <p>不只看地貌怎么变，也跟着传奇走一遍他们走过的路。</p>
           <p>以全球多期卫星影像为底座：拖动时间，看见十余年地表变迁；以精选剧场提供叙事与学习锚点；以现场搜索回应任意地点的好奇；以传奇航线把人文故事重新铺回地球表面。</p>
-          <h4>与 Google Earth Timelapse 的不同</h4>
-          <p>① 亚米级商业影像，城市与工程尺度清晰可辨；② 任意地点、任意两期可交互滑动对照，而非固定视频；③ 人工审校的中文叙事与航线内容层；④ 数字地球—俯冲—对比的完整探索动线。</p>
+          <h4>与固定延时影像的不同</h4>
+          <p>① 可放大观察城市与工程形态，分辨率和来源随地点而异，不保证全球亚米级；② 任意地点、任意两期可交互滑动对照，而非固定视频；③ 中文叙事、学习任务与航线内容层；④ 数字地球—俯冲—对比的完整探索动线。Google Earth Timelapse 等延时产品与本项目的数据、处理与玩法不同，不能直接等同。</p>
           <h4>学习锚点</h4>
           <p>每个剧场挂一个课程知识点与一个可动手的判读小任务，可直接用于地理课堂与遥感入门学习。</p>
           <h4>数据与合规</h4>
           <p>底图：Esri World Imagery Wayback（2014 至今，198 个版本），署名使用。本产品为教学演示用途，非官方测绘成果；不绘制国界线。航线为公开史料复原示意。AI 生成内容均已明示。</p>
           <h4>地球演化（深时模式）数据</h4>
           <p id="about-paleo" class="about-cite"></p>
-          <p>生物复原图来自 Wikimedia Commons 公开授权作品（CC BY / BY-SA），逐图署名见各纪元卡片。深时讲解由 AI 依据公开科研资料撰写，未接入实时模型，年代为国际地层委员会通用约值。</p>
+          <p>生物复原图按原素材记录来自 Wikimedia Commons（CC BY / BY-SA），逐图保留作者与许可短署名；完整作品页与许可链尚未逐图复核，不代表机构逐图认证。深时讲解为 AI 撰写的预置教学文本，不调用实时模型；年代为教学约值，地质分组宽度不按真实时长等比。</p>
+          <h4>怎么判读，证据到哪里为止</h4>
+          <p>时间轴日期是 Wayback 版本发布日期，不是每块影像的拍摄时间。色彩、云影、季节、拼接与配准都会影响观感；热区只计算中心一块瓦片的像素色差，粗扫抽样最多10期，不能据此确认面积、成因或变化发生日期。</p>
+          <p>现代 AI 解说仅在主动请求时提交中心两期瓦片；聊天向导提交当前对话与目的地目录。观测笔记仅存本浏览器，清理网站数据会丢失，请及时导出。静态站点仍需联网加载现代影像和远程地名，未配置服务端密钥时使用本地向导。</p>
+          <h4>来源与核验范围</h4>
+          <p>以下资料支撑判读方法与科学口径，不等于逐站史实或逐张影像已获核验。方法资料核验日：2026-11-20；素材原署名与原核验日期另行保留。</p>
+          <div id="source-list"></div>
           <p class="about-team">2026 Qoder 高校创造力大赛 · StudyHack 赛道</p>
         </div>
       </div>
@@ -145,6 +153,33 @@
       <div id="ai-body" class="ai-body" aria-live="polite"></div>
     </div>
 
+    <div id="agent-stack" class="agent-stack hidden">
+      <div id="agent-bubbles" class="agent-bubbles" role="log" aria-live="polite" aria-label="千问时光向导气泡"></div>
+      <form id="agent-quick-form" class="agent-quick hidden">
+        <input id="agent-quick-input" type="text" maxlength="120" placeholder="想去哪？如：深圳的变迁 / 侏罗纪…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-label="输入想去的地方或问题" />
+        <button class="agent-quick-send" type="submit">发送</button>
+      </form>
+    </div>
+    <button id="agent-ask" class="agent-ask hidden" type="button">问问千问</button>
+    <section id="agent-panel" class="agent-panel hidden" role="dialog" aria-label="千问时光向导对话">
+      <header class="agent-head">
+        <img src="./qwen-logo.png" alt="" class="agent-logo" />
+        <span class="agent-title">千问时光向导</span>
+        <span class="agent-head-note">AI 生成内容已明示</span>
+        <button id="agent-close" class="card-close" title="收起对话" aria-label="收起对话">&times;</button>
+      </header>
+      <div id="agent-messages" class="agent-messages" aria-live="polite"></div>
+      <div id="agent-chips" class="agent-chips" role="group" aria-label="快捷建议"></div>
+      <form id="agent-form" class="agent-inputrow">
+        <input id="agent-input" type="text" maxlength="120" placeholder="想去哪？如：深圳的变迁 / 侏罗纪…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-label="输入想去的地方或问题" />
+        <button class="btn btn-primary" type="submit">发送</button>
+      </form>
+    </section>
+    <button id="agent-ball" class="agent-ball" type="button" title="千问时光向导：左键气泡对话，右键完整聊天框，可拖动到任意位置" aria-label="千问时光向导：左键气泡对话，右键完整聊天框">
+      <img src="./qwen-logo.png" alt="通义千问" />
+      <i class="agent-ball-spark" aria-hidden="true"></i>
+    </button>
+
     <div id="intro" class="intro">
       <div class="intro-inner">
         <p class="intro-kicker">EARTH TIME MACHINE <span id="intro-span"></span></p>
@@ -164,6 +199,15 @@
       </div>
     </div>
 
+    <div id="interaction-hint" class="interaction-hint hidden">
+      <span class="hint-gesture" aria-hidden="true">↔</span>
+      <span>拖动地球探索 · 滑动底部时间轴换期 · 点「对比」查看今昔</span>
+      <button type="button" aria-label="关闭操作提示">×</button>
+    </div>
+    <div id="map-status" class="map-status hidden">
+      <span id="map-status-text" role="status" aria-live="polite"></span>
+      <button id="map-retry" type="button" class="btn hidden">重试影像</button>
+    </div>
     <div id="loading" class="loading" role="status" aria-live="polite">正在加载地球记忆…</div>
     <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 

@@ -1,0 +1,24 @@
+{
+  "fixture": "本地同一瓦片，非真实影像质量验证",
+  "results": [
+    {
+      "name": "快速进入并退出对比，不被待执行帧重新改为早期影像",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'wayback://10/{z}/{y}/{x}'\n- 'wayback://43291/{z}/{y}/{x}'\n             ^\n"
+    },
+    {
+      "name": "热区在移动地图后不留在旧地点",
+      "status": "FAIL",
+      "reason": "Expected \"actual\" not to be strictly deep-equal to:\n\n[\n  [\n    5.625,\n    21.943045533438177\n  ],\n  [\n    11.25,\n    21.943045533438177\n  ],\n  [\n    11.25,\n    16.636191878397657\n  ],\n  [\n    5.625,\n    16.636191878397657\n  ]\n]\n"
+    },
+    {
+      "name": "相同影像的粗扫不宣称发现最大变化",
+      "status": "FAIL",
+      "reason": "Expected values to be strictly equal:\n\n22 !== 197\n"
+    },
+    {
+      "name": "浏览器无未捕获应用错误",
+      "status": "PASS"
+    }
+  ]
+}

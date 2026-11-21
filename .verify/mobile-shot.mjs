@@ -1,0 +1,20 @@
+// 移动端视觉快照：390x844，气泡态 + 完整框。
+import puppeteer from 'puppeteer-core';
+const EDGE = process.env.AGENT_BROWSER || 'C:/Users/RAHUYU/.cache/puppeteer/chrome-headless-shell/win64-154.0.8037.57/chrome-headless-shell-win64/chrome-headless-shell.exe';
+const OUT = process.argv[2] || 'E:/ds工作区/.tmp-shots';
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'shell', args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-webgl'], defaultViewport: { width: 390, height: 844 } });
+const page = await browser.newPage();
+await page.goto('http://localhost:4175/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+await page.waitForSelector('#loading.hidden', { timeout: 20000 });
+await page.click('#intro-start');
+await new Promise(r => setTimeout(r, 700));
+await page.evaluate(() => { window.__app.agent.timings.fadeMs = 60000; window.__app.agent.timings.edgeMs = 60000; window.__app.showTheater('shenzhen'); });
+await new Promise(r => setTimeout(r, 900));
+await page.click('#agent-ball');
+await new Promise(r => setTimeout(r, 500));
+await page.screenshot({ path: OUT + '/mobile-bubbles.png' });
+await page.click('#agent-ball', { button: 'right' });
+await new Promise(r => setTimeout(r, 600));
+await page.screenshot({ path: OUT + '/mobile-panel.png' });
+await browser.close();
+console.log('saved');
