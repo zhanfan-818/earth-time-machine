@@ -54,15 +54,19 @@ class Node extends EventTarget {
     this.children = [];
     this.attributes = new Map();
     this.className = '';
+    this.dataset = {};
     this.textContent = '';
     this.innerHTML = '';
     this.value = '';
     this.classList = {
       contains: name => this.className.split(/\s+/).includes(name),
       add: name => { if (!this.classList.contains(name)) this.className += ` ${name}`; },
-      remove: name => { this.className = this.className.split(/\s+/).filter(v => v !== name).join(' '); }
+      remove: name => { this.className = this.className.split(/\s+/).filter(v => v !== name).join(' '); },
+      toggle: (name, on) => { const yes = on ?? !this.classList.contains(name); this.classList[yes ? 'add' : 'remove'](name); return yes; }
     };
   }
+  get firstChild() { return this.children[0] || null; }
+  animate() { return { finished: Promise.resolve() }; }
   setAttribute(name, value) {
     this.attributes.set(name, String(value));
     if (name === 'value') this.value = String(value);
@@ -90,6 +94,7 @@ function documentFixture(t) {
     }
   });
   globalValue(t, 'document', document);
+  globalValue(t, 'matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   return document;
 }
 

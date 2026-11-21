@@ -26,7 +26,7 @@ await p.evaluateOnNewDocument(() => {
   window.__fetchLog = [];
   const of = window.fetch;
   window.fetch = function (input) {
-    try { const url = typeof input === 'string' ? input : (input && input.url) || ''; if (url.includes('wayback-usw2')) window.__fetchLog.push(url); } catch (e) {}
+    try { const url = typeof input === 'string' ? input : (input && input.url) || ''; if (/wayback-(usw2|a|b)\./.test(url)) window.__fetchLog.push(url); } catch (e) {}
     return of.apply(this, arguments);
   };
 });

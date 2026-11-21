@@ -224,6 +224,8 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
         getMaxZoom: () => maxZoom, setMaxZoom(value) { maxZoom = value; },
         getPadding: () => ({ top: 0, left: 0, right: 0, bottom: 0 }), setPadding() {},
         getCenter: () => ({ toArray: () => [...camera.center] }), getZoom: () => camera.zoom,
+        project: ([lng, lat]) => { const s = 256 * Math.pow(2, camera.zoom) / 360; return { x: innerWidth / 2 + (lng - camera.center[0]) * s, y: innerHeight / 2 - (lat - camera.center[1]) * s }; },
+        unproject: ([x, y]) => { const s = 256 * Math.pow(2, camera.zoom) / 360; return { lng: camera.center[0] + (x - innerWidth / 2) / s, lat: camera.center[1] - (y - innerHeight / 2) / s }; },
         getBearing: () => camera.bearing, getPitch: () => camera.pitch,
         setBearing(value, event = {}) { check(!move, '自转不得中断其他 ease/fly'); bearingCalls++; emit('movestart', event); camera.bearing = value; emit('moveend', event); },
         isMoving: () => !!move,

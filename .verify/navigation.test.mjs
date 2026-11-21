@@ -124,6 +124,7 @@ function harness() {
     removeLayer(id) { delete this.layers[id]; } removeSource(id) { delete this.sources[id]; }
     getStyle() { return {}; } getCanvas() { return { style: {} }; }
     areTilesLoaded() { return true; } isMoving() { return false; }
+    getZoom() { return this.zoom ?? 10; }
   }
   const calls = [], voyager = { visible: false, show() { this.visible = true; }, hide() { this.visible = false; }, moveTo() {} };
   const learning = { observe: '观察线索', evidence: '判读证据', caution: '解释边界', question: '思考问题' };
@@ -145,6 +146,7 @@ function harness() {
   };
   const requests = [];
   const context = vm.createContext({ console, document, window, AbortController, AbortSignal, URL, setTimeout, clearTimeout,
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     requestAnimationFrame: fn => setTimeout(() => fn(clock), 16), cancelAnimationFrame: clearTimeout, performance: { now: () => clock },
     MutationObserver: class { constructor(fn) { this.fn = fn; } observe(target, options) { Object.assign(this, { target, options }); observers.push(this); } },
     ResizeObserver: class { constructor(fn) { this.fn = fn; } observe() {} },

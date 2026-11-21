@@ -103,7 +103,7 @@ const evVisible = await p.evaluate(() => {
 check('events tab shows events', evVisible);
 
 // 5) AI 讲解（静态，标注 AI 生成）
-await p.evaluate(() => [...document.querySelectorAll('#context-card .card-actions .btn')].find(b => b.textContent === 'AI 讲解').click());
+await p.evaluate(() => [...document.querySelectorAll('#context-card .card-actions .btn')].find(b => b.textContent === '静态 AI 讲解').click());
 await sleep(400);
 s = await st();
 check('AI commentary static + labeled', !s.aiHidden && s.aiText.includes('AI 生成') && s.aiText.includes('侏罗纪'), s.aiText.slice(0, 60));
@@ -122,7 +122,7 @@ check('prev period', s.readout === '侏罗纪', s.readout);
 await p.click('#deep-play'); await sleep(300);
 s = await st();
 check('play starts', s.playing);
-await sleep(6600);
+await sleep(9500);
 s = await st();
 check('play advances period', s.readout === '白垩纪', s.readout);
 await p.click('#deep-play'); await sleep(300);
@@ -171,7 +171,7 @@ await p.screenshot({ path: OUT + '/117-deeptime-life.png' });
 await p.click('.life-event[data-id="kpg"]'); await sleep(1600);
 s = await st();
 const kpgActive = await p.evaluate(() => document.querySelector('.life-event[data-id="kpg"]').classList.contains('active'));
-check('life event jumps to cretaceous', s.readout === '白垩纪' && s.cardTitle === '白垩纪' && kpgActive, s.readout);
+check('life event jumps to cretaceous', s.readout === '白垩纪' && s.cardTitle === '白垩纪末大灭绝' && kpgActive, s.readout);
 check('kpg cretaceous texture fades in', await waitTex('t0100'));
 
 // 9) 退出深时恢复现代模式

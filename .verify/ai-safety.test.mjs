@@ -138,7 +138,7 @@ test('前端安全交互（离线 Edge）', async t => {
     page.on('request', r => r.abort());
     await page.setContent(html);
     await page.evaluate(({ sources, kind }) => {
-      const helpers = new Function(sources.ui.replace(/export /g, '') + ';return {el,show,hide,toast,debounce};')();
+      const helpers = new Function(sources.ui.replace(/export /g, '') + ';return {el,show,hide,toast,debounce,morphFrom,morphTo};')();
       const periods = [{ id: 'jurassic', name: '侏罗纪', summary: '恐龙繁盛。', geo: '盘古大陆分裂。' }];
       let timerId = 0; const timers = new Map();
       window.setTimeout = (fn, ms) => { timers.set(++timerId, { fn, ms }); return timerId; };
@@ -177,7 +177,7 @@ test('前端安全交互（离线 Edge）', async t => {
       };
       window.Image = class { set src(value) { Promise.resolve().then(() => this.onload?.()); } };
       const src = sources[kind].replace(/^import .*;\s*$/gm, '').replace(/export /g, '');
-      new Function('el', 'show', 'hide', 'toast', 'debounce', 'PERIODS', 'fetchTile', src + `;init${kind === 'ai' ? 'AI' : 'Agent'}(window.app);`)(helpers.el, helpers.show, helpers.hide, helpers.toast, helpers.debounce, periods, fetchTile);
+      new Function('el', 'show', 'hide', 'toast', 'debounce', 'morphFrom', 'morphTo', 'PERIODS', 'fetchTile', src + `;init${kind === 'ai' ? 'AI' : 'Agent'}(window.app);`)(helpers.el, helpers.show, helpers.hide, helpers.toast, helpers.debounce, helpers.morphFrom, helpers.morphTo, periods, fetchTile);
       window.submit = async (text, quick = false) => {
         document.getElementById(quick ? 'agent-quick-input' : 'agent-input').value = text;
         document.getElementById(quick ? 'agent-quick-form' : 'agent-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
