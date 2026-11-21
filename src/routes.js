@@ -79,6 +79,12 @@ const stopsCollection = route => ({
 const easeInOut = t => (t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2);
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+function learningNodes(learning) {
+  return Object.entries({ observe: '观察', evidence: '证据', caution: '判读边界', question: '思考问题' })
+    .filter(([key]) => learning?.[key])
+    .map(([key, label]) => el('p', { class: 'anchor-text', text: `${label}：${[].concat(learning[key]).join('；')}` }));
+}
+
 export function initRoutes(app) {
   const listEl = document.getElementById('route-list');
   const card = document.getElementById('context-card');
@@ -96,7 +102,7 @@ export function initRoutes(app) {
     const id = `${route.id}#c${stopIdx}`;
     if (!detailById[id]) {
       const s = route.stops[stopIdx];
-      detailById[id] = { id, baseId: route.id, name: s.name, nameEn: route.nameEn, period: s.year, color: route.color, grade: 'full', stops: s.chapters };
+      detailById[id] = { id, baseId: route.id, name: s.name, nameEn: route.nameEn, period: s.year, color: route.color, grade: 'full', learning: s.learning, stops: s.chapters };
     }
     return detailById[id];
   }
@@ -140,17 +146,29 @@ export function initRoutes(app) {
     const { trail } = along(journey, travelled);
     map.getSource('route-done').setData(lineFeature(trail.length > 1 ? trail : [trail[0], trail[0]]));
   }
+  const pendingMirrors = new Map();
   function ensureRouteOnMap(map) {
     if (!map || !currentRoute || !journey) return;
-    // 主图在用户交互前早已 load，可直接加图层；右图懒创建，须等其首次 load（Style._loaded 置位）后才能加。
-    // 不能用 isStyleLoaded()：它在瓦片重载时短暂为 false，而 load 只触发一次，会导致已加载的图永远等不到回调。
+    // 主图已 load；右图只等首次 load，不以瓦片重载期间的 isStyleLoaded() 判断。
     if (map === app.map || app.mapBLoaded) paintRoute(map);
-    else map.once('load', () => paintRoute(map));
+    else if (!pendingMirrors.has(map)) {
+      const session = journey;
+      const loaded = () => {
+        if (pendingMirrors.get(map) === loaded) pendingMirrors.delete(map);
+        if (journey === session) paintRoute(map);
+      };
+      pendingMirrors.set(map, loaded);
+      map.once('load', loaded);
+    }
   }
   // compare.js 新建右图后调用：把当前航线镜像过去
   app.mirrorRouteToMapB = () => { if (app.mapB) ensureRouteOnMap(app.mapB); };
 
   function clearRouteLayers() {
+    stopAuto();
+    dropPendingKick();
+    for (const [map, loaded] of pendingMirrors) map.off('load', loaded);
+    pendingMirrors.clear();
     stopTravel();
     voyager.hide();
     journey = null;
@@ -255,6 +273,7 @@ export function initRoutes(app) {
     app.state.detailParent = null;
     hide(controls);
     app.exitCompare(); app.clearContext();
+    app.setMeasure?.(false);
     app.state.activeRoute = id; app.state.activeTheater = null;
     document.querySelectorAll('.route-item').forEach(n => n.classList.toggle('active', n.dataset.id === id));
     document.querySelectorAll('.theater-item').forEach(n => n.classList.remove('active'));
@@ -282,6 +301,7 @@ export function initRoutes(app) {
     card.innerHTML = '';
     card.appendChild(cardHead('传奇航线 · 复原示意', r.name, `${r.nameEn} · ${r.period}`));
     card.appendChild(el('p', { class: 'card-narration', text: r.summary }));
+    card.append(...learningNodes(r.learning));
     card.appendChild(el('div', { class: 'route-badge', style: `border-color:${r.color};color:${r.color}`, text: r.grade === 'full' ? '完整级 · 停靠点全程今昔对比' : '轻量级 · 球面航行 + 主要港口对比' }));
     card.appendChild(el('button', { class: 'btn btn-primary btn-block', text: `跟随${markerFor(r.id).label}出发`, onclick: () => app.startFollow(r.id) }));
     const stops = el('div', { class: 'route-stop-list' });
@@ -293,7 +313,7 @@ export function initRoutes(app) {
       ]));
     });
     card.appendChild(stops);
-    card.appendChild(el('div', { class: 'card-note', text: '航线为公开史料复原示意，非精确历史轨迹。' }));
+    card.appendChild(el('div', { class: 'card-note', text: '航线为公开史料复原示意，非精确历史轨迹。叙事年代不同于现代底图版本年代；版本日期为发布日期，不是拍摄日期。' }));
   }
 
   // ---- 跟随航行 ----
@@ -303,7 +323,20 @@ export function initRoutes(app) {
   app.startFollow = function (id, startIdx = 0) {
     const r = routeById(id);
     if (!r) return;
+    // enterDetail 刚写入的父站必须跨清理保留；普通入口不能继承旧细读的返回地址。
+    const parent = app.state.detailParent;
+    const detailParent = parent && id === `${parent.routeId}#c${parent.idx}` ? parent : null;
+    if (app.state.mode === 'deeptime') app.exitDeepTime();
+    stopAuto();
+    dropPendingKick();
+    app.exitCompare();
+    app.clearContext();
+    app.setMeasure?.(false);
+    app.state.detailParent = detailParent;
+    startIdx = Math.max(0, Math.min(r.stops.length - 1, Number.isFinite(+startIdx) ? Math.trunc(+startIdx) : 0));
     app.state.activeRoute = id;
+    app.state.activeTheater = null;
+    document.querySelectorAll('.route-item').forEach(n => n.classList.toggle('active', n.dataset.id === (r.baseId || id)));
     app.state.follow = { routeId: id, idx: startIdx };
     drawRoute(r, startIdx);
     show(controls);
@@ -323,12 +356,16 @@ export function initRoutes(app) {
   };
 
   function gotoStop(idx, { keepAuto = false } = {}) {
+    if (!keepAuto) stopAuto();
     const f = app.state.follow;
+    if (!f) return;
     const r = routeById(f.routeId);
+    app.invalidateAnalysis?.();
+    app.cancelAI?.();
+    app.setMeasure?.(false);
     f.idx = Math.max(0, Math.min(r.stops.length - 1, idx));
     const s = r.stops[f.idx];
     progress.textContent = `${r.name} · 第 ${f.idx + 1}/${r.stops.length} ${r.baseId ? '段' : '站'}`;
-    if (!keepAuto) stopAuto();
 
     if (s.compare) {
       const earlyIdx = 0, lateIdx = app.releases.length - 1;
@@ -369,11 +406,12 @@ export function initRoutes(app) {
       })
     )));
     card.appendChild(el('p', { class: 'card-narration', text: s.story }));
+    card.append(...learningNodes(r.learning), ...learningNodes(s.learning));
     const actions = [];
     if (s.compare) actions.push(el('button', { class: 'btn', text: 'AI 解说', onclick: () => app.aiCommentary() }));
     if (isDetail && !isLast) actions.push(el('button', { class: 'btn', text: '返回主航线', onclick: () => app.exitFollow() }));
     if (actions.length) card.appendChild(el('div', { class: 'card-actions' }, actions));
-    card.appendChild(el('div', { class: 'card-note', text: s.compare ? '已同步该地最早 vs 最新卫星影像对比，拖动滑杆查看今昔变迁。' : '海上段无卫星影像内容，此处以坐标与叙事呈现。' }));
+    card.appendChild(el('div', { class: 'card-note', text: (s.compare ? '已同步该地最早 vs 最新现代影像版本，拖动滑杆查看变化。' : '本站以单期现代底图定位，历史轨迹为复原示意。') + '叙事年代不代表影像年代；版本日期为发布日期，不是拍摄日期。' }));
     // 精彩停靠点：再放大一步，展开成分段细读
     if (s.chapters && s.chapters.length) {
       card.appendChild(el('button', {
@@ -389,17 +427,31 @@ export function initRoutes(app) {
 
   // 返回是否确实前进了一站（段）
   function next({ keepAuto = false } = {}) {
+    if (!keepAuto) stopAuto();
+    if (!app.state.follow) return false;
     const r = routeById(app.state.follow.routeId);
     if (app.state.follow.idx >= r.stops.length - 1) { toast(r.baseId ? '细读结束，可返回主航线' : '已到达终点，航行结束'); stopAuto(); return false; }
     gotoStop(app.state.follow.idx + 1, { keepAuto });
     return true;
   }
-  function prev() { gotoStop(app.state.follow.idx - 1); }
+  function prev() { if (app.state.follow) gotoStop(app.state.follow.idx - 1); }
+
+  // UI 退出对比只暂停自动链，不丢失跟随站点及前后导航。
+  app.pauseRoute = function () {
+    stopAuto();
+    stopTravel();
+    dropPendingKick();
+    if (app.state.follow || app.state.activeRoute) app.cancelPrefetch();
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) app.pauseRoute(); });
+  window.addEventListener('pagehide', () => app.pauseRoute());
 
   app.exitFollow = function () {
     stopAuto();
     const parent = app.state.detailParent;
     app.state.follow = null;
+    app.state.activeRoute = null;
+    app.state.detailParent = null;
     hide(controls);
     dropPendingKick();
     app.cancelPrefetch();
@@ -421,8 +473,12 @@ export function initRoutes(app) {
   exitBtn.addEventListener('click', () => app.exitFollow());
   playBtn.addEventListener('click', () => {
     if (autoTimer) { stopAuto(); return; }
+    if (!app.state.follow || document.hidden) return;
     playBtn.innerHTML = '&#10074;&#10074;'; playBtn.classList.add('playing');
-    const tick = () => { autoTimer = setTimeout(() => { if (app.state.follow && next({ keepAuto: true })) tick(); }, AUTO_ADVANCE_MS); };
+    const tick = () => { autoTimer = setTimeout(() => {
+      if (!document.hidden && app.state.follow && next({ keepAuto: true })) tick();
+      else stopAuto();
+    }, AUTO_ADVANCE_MS); };
     tick();
   });
 

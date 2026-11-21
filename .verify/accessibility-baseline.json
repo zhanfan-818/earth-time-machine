@@ -1,0 +1,22 @@
+[
+  {
+    "name": "减少动效偏好下深时地球不会持续自转",
+    "status": "FAIL",
+    "reason": "检测到自动旋转角度 0.5399999999997362"
+  },
+  {
+    "name": "宙选择器可以用键盘激活",
+    "status": "FAIL",
+    "reason": "Expected values to be strictly equal:\n\n'冥古宙' !== '太古宙'\n"
+  },
+  {
+    "name": "收起目录后不会留下可聚焦的隐藏交互",
+    "status": "FAIL",
+    "reason": "The expression evaluated to a falsy value:\n\n  assert.ok(await page.$eval('#sidebar', e=>e.inert))\n"
+  },
+  {
+    "name": "手机竖屏深时时间轴不过度挤占地球视野",
+    "status": "FAIL",
+    "reason": "时间轴高度 276.46875"
+  }
+]
