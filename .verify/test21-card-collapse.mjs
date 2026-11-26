@@ -63,6 +63,39 @@ check('arrow restores pre-shrink size', !s.collapsed && s.display !== 'none' && 
 check('chrome aligned after restore', !s.chromeHidden && s.chW === s.w && s.chH === s.h, `ch ${s.chW}x${s.chH}`);
 check('tools shift back for card', s.toolsRight < s.vw - 16 - s.w, `toolsRight=${s.toolsRight}`);
 
+// 3b) 折叠后工具栏/纪元轴复位，展开还原；拖走的卡片折叠时保持耦合
+const lay = () => p.evaluate(() => ({
+  tlRight: Math.round(document.querySelector('.timeline-bar').getBoundingClientRect().right),
+  gripW: document.querySelector('.tools .tool-grip').offsetWidth
+}));
+const dragCard = async (dx, dy) => {
+  const el = await p.$('.card-head'); const b = await el.boundingBox();
+  const x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await p.mouse.move(x, y); await p.mouse.down();
+  await p.mouse.move(x + dx, y + dy, { steps: 8 }); await p.mouse.up();
+  await sleep(250);
+};
+const layOpen = await lay();
+await p.click('#card-chrome .card-fold'); await sleep(350);
+s = await box(); const layFold = await lay();
+check('fold reclaims tools to right edge', !s.collapsed && s.display !== 'none' && Math.abs(s.toolsRight - (s.vw - 16)) < 2, `toolsRight=${s.toolsRight}`);
+check('fold reclaims timeline', layFold.tlRight > layOpen.tlRight + 100, `${layOpen.tlRight}->${layFold.tlRight}`);
+await p.click('#card-chrome .card-fold'); await sleep(350);
+s = await box(); const layBack = await lay();
+check('unfold restores coupling', s.toolsRight < s.vw - 16 - s.w && layBack.tlRight === layOpen.tlRight, JSON.stringify(layBack));
+await dragCard(-260, -60);
+s = await box(); const layMoved = await lay();
+check('moved card decouples tools', Math.abs(s.toolsRight - (s.vw - 16)) < 2, `toolsRight=${s.toolsRight}`);
+await p.click('#card-chrome .card-fold'); await sleep(350);
+s = await box(); const layMovedFold = await lay();
+check('moved+folded stays decoupled', Math.abs(s.toolsRight - (s.vw - 16)) < 2 && layMovedFold.tlRight === layMoved.tlRight, JSON.stringify({ t: s.toolsRight, tl: layMovedFold.tlRight }));
+await p.click('#card-chrome .card-reset'); await sleep(400);
+if (await p.evaluate(() => document.getElementById('context-card').classList.contains('folded'))) { await p.click('#card-chrome .card-fold'); await sleep(300); }
+await p.click('#card-chrome .card-fold'); await sleep(350);
+s = await box(); const layReset = await lay();
+check('reset then fold reclaims again', Math.abs(s.toolsRight - (s.vw - 16)) < 2 && layReset.tlRight === layFold.tlRight, JSON.stringify({ t: s.toolsRight, tl: layReset.tlRight }));
+await p.click('#card-chrome .card-fold'); await sleep(350);
+
 // 4) 收起后退出 => 箭头也隐藏；重新打开 => 自动恢复展示
 await dragGrip('.grip-sw', 900, -900);
 s = await box();
@@ -89,6 +122,20 @@ await p.screenshot({ path: OUT + '/106-card-collapsed-mobile.png' });
 await p.click('.card-restore'); await sleep(300);
 s = await box();
 check('mobile arrow restores height', !s.collapsed && s.h === mh0, `h ${s.h} vs ${mh0}`);
+
+// 5b) 手机折叠：卡片顶锚收成一条，工具栏回右缘且握柄回横置
+const mlay = () => p.evaluate(() => ({
+  gripW: document.querySelector('.tools .tool-grip').offsetWidth,
+  top: Math.round(document.getElementById('context-card').getBoundingClientRect().top)
+}));
+const mOpen = await mlay(); const mToolsOpen = s.toolsRight;
+await p.click('#card-chrome .card-fold'); await sleep(350);
+s = await box(); const mFold = await mlay();
+check('mobile fold pins card to top strip', s.display !== 'none' && mFold.top < 200 && s.h < 200, JSON.stringify({ top: mFold.top, h: s.h }));
+check('mobile fold reclaims tools + grip', Math.abs(s.toolsRight - (s.vw - 16)) < 2 && mFold.gripW !== mOpen.gripW, JSON.stringify({ tr: s.toolsRight, g: mFold.gripW, g0: mOpen.gripW }));
+await p.click('#card-chrome .card-fold'); await sleep(350);
+s = await box(); const mBack = await mlay();
+check('mobile unfold restores', s.toolsRight === mToolsOpen && mBack.gripW === mOpen.gripW, JSON.stringify({ tr: s.toolsRight, g: mBack.gripW }));
 
 const pageErrors = errs.filter(e => e.startsWith('PE:'));
 const other = errs.filter(e => !e.startsWith('PE:') && !/ERR_|AJAXError|Failed to (load|fetch)/.test(e));

@@ -53,7 +53,12 @@ for (const [route, stop, n, firstTitle, firstCompare] of CASES) {
   s = await snap();
   check(`${tag} enter detail`, s.follow.routeId === `${route}#c${stop}` && s.follow.idx === 0 && s.journeyCount === n, JSON.stringify({ id: s.follow.routeId, n: s.journeyCount }));
   check(`${tag} first title`, s.title === firstTitle, s.title);
-  check(`${tag} first mode`, s.mode === (firstCompare ? 'compare' : 'explore'), s.mode);
+  check(`${tag} entry stays explore (no auto compare)`, s.mode === 'explore', s.mode);
+  if (firstCompare) {
+    await clickCardBtn('今昔对比'); await sleep(2600);
+    s = await snap();
+    check(`${tag} manual compare enters`, s.mode === 'compare', s.mode);
+  }
   check(`${tag} badge`, s.badge.includes('分段复原示意'), s.badge);
   if (!firstCompare && n > 1) check(`${tag} ocean non-last 返回主航线`, s.buttons.includes('返回主航线'), JSON.stringify(s.buttons));
   for (let k = 1; k < n; k++) { await p.click('#route-next'); await sleep(2800); }

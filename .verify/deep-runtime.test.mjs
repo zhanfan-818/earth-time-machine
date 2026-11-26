@@ -242,16 +242,20 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
       window.__deepImports = { ...content, ...images, ...helpers,
         PALEO_PROTOCOL: 'paleo', masterKey: url => url.replace(/^paleo\//, '').replace(/\.jpg$/, ''),
         loadMaster(key, signal) { calls.push({ key, signal }); return held.get(key)?.promise || Promise.resolve({}); },
-        preloadMaster() {}
+        preloadMaster() {},
+        toolsDock: { place() {}, save: () => null, restore() {}, lock() {} }
       };
       const bindings = Object.keys(window.__deepImports).join(', ');
       const runtime = await mod(`const { ${bindings} } = window.__deepImports;\n` + source.replace(/^import .*;\r?\n/gm, ''));
       const app = { map, state: { mode: 'explore', releaseIdx: 0 }, timeline: { show() {}, hide() {} },
-        clearContext() {}, clearRouteState() {}, setMeasure() {}, collapseSidebarOnMobile() {}, setRelease() {}, cancelAI() { app.aiCancelled = true; }
+        clearContext() {}, clearRouteState() {}, setMeasure() {}, collapseSidebarOnMobile() {}, setRelease() {}, cancelAI() { app.aiCancelled = true; },
+        aiCommentary(opts) { app.aiCalls = (app.aiCalls || []).concat([opts]); return Promise.resolve(); }
       };
       runtime.initDeepTime(app);
       const $ = selector => document.querySelector(selector);
       const all = selector => [...document.querySelectorAll(selector)];
+      // 深时介绍只内嵌在侧栏面板：内容断言以当前可见的内嵌容器为准
+      const active = () => ['#deeptime-detail', '#life-detail'].map($).find(n => n && !n.classList.contains('hidden'));
       const hold = key => { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); held.set(key, { promise, resolve, reject }); return held.get(key); };
       const complete = async () => {
         await flush();
@@ -263,8 +267,10 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
       check(all('.deep-era-single').every(n => n.tagName === 'BUTTON'), '三个宙标题必须是原生按钮');
       app.enterDeepTime(); await complete();
       check(visibleKey().length === 1 && visibleKey()[0].includes('art-hadean'), '首图就绪后才显示');
-      check($('#context-card').textContent.includes(content.ERAS[0].intro), '保留并展示宙简介');
-      for (const text of ['测试观察方法', '测试证据', '测试证据边界', '测试时期问题', '测试生物问题', '测试事件问题']) check($('#context-card').textContent.includes(text), `追加可选字段 ${text}`);
+      check($('#context-card').classList.contains('hidden') && !active(), '进入深时只有目录，无浮动讲解卡');
+      app.gotoPeriod('hadean'); await flush();
+      check(active().textContent.includes(content.ERAS[0].intro), '保留并展示宙简介（侧栏内嵌）');
+      for (const text of ['测试观察方法', '测试证据', '测试证据边界', '测试时期问题', '测试生物问题', '测试事件问题']) check(active().textContent.includes(text), `追加可选字段 ${text}`);
       const slow = hold('art-archean');
       app.gotoPeriod('archean'); await flush();
       check(visibleKey()[0].includes('art-hadean'), '待载期间保留旧画面');
@@ -288,9 +294,10 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
       app.gotoLifeEvent(content.LIFE_EVENTS[0].id); await complete();
       check(all('.life-event.active').length === 1 && $('.life-event.active').dataset.id === content.LIFE_EVENTS[0].id, '只高亮选中的生命事件');
       check(app.state.deepPeriod === content.LIFE_EVENTS[0].period && app.state.deepLifeEvent === content.LIFE_EVENTS[0].id, '笔记保存时期与生命事件');
-      check($('#context-card').textContent.includes(content.LIFE_EVENTS[0].desc) && $('#context-card').textContent.includes('测试生命时间轴问题'), '事件描述和问题显示在卡片');
-      check($('.card-tab[aria-selected="true"]').textContent === '生物变迁', '生命事件自动选择生物页签');
-      const tabs = all('.card-tab');
+      check(active().textContent.includes(content.LIFE_EVENTS[0].desc) && active().textContent.includes('测试生命时间轴问题'), '事件描述和问题显示在介绍（侧栏内嵌）');
+      check($('#context-card').classList.contains('hidden') && !$('#life-detail').classList.contains('hidden'), '生命事件入口内嵌侧栏并隐藏浮动卡');
+      check(active().querySelector('.card-tab[aria-selected="true"]').textContent === '生物变迁', '生命事件自动选择生物页签');
+      const tabs = [...active().querySelectorAll('.card-tab')];
       for (const tab of tabs) {
         const panel = document.getElementById(tab.getAttribute('aria-controls'));
         check(panel?.getAttribute('aria-labelledby') === tab.id, 'tabs/panel 双向关联');
@@ -301,7 +308,7 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
       for (const p of content.PERIODS) {
         app.gotoPeriod(p.id);
         const expected = p.life.filter(l => l.img);
-        const imgs = all('.deep-life img');
+        const imgs = [...active().querySelectorAll('.deep-life img')];
         check(imgs.length === expected.length, '不删除原有生物图片');
         imgs.forEach((img, i) => {
           check(img.width > 0 && img.height > 0 && img.decoding === 'async', '图片声明尺寸与异步解码');
@@ -313,6 +320,10 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
           check(box.contains(img), '重试不得删除图片内容');
         });
       }
+      // 返回上一级：目录恢复，深时不恢复浮动卡
+      check(!!active().querySelector('.deep-detail-back'), '内嵌介绍带返回上一级按钮');
+      active().querySelector('.deep-detail-back').click();
+      check($('#life-detail').classList.contains('hidden') && !$('#life-list-view').classList.contains('hidden') && $('#context-card').classList.contains('hidden'), '返回上一级恢复目录且无浮动卡');
       app.gotoPeriod('cambrian'); await complete();
       $('#deep-play').click();
       check($('.deep-card-play').textContent.includes('暂停'), '卡片播放文字与按钮同步');
@@ -341,7 +352,7 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
       hidden = false; document.dispatchEvent(new Event('visibilitychange')); await time.tick(1000);
       check(!$('#deep-play').classList.contains('playing'), '恢复可见后不意外自动播放');
       app.deepCommentary(content.PERIODS[0]);
-      check(app.aiCancelled && $('.ai-head span').textContent.includes('静态'), '静态 AI 隔离并标明标题');
+      check(app.aiCancelled && app.aiCalls?.length === 1 && app.aiCalls[0].paleo === content.PERIODS[0], '深时讲解取消旧请求并转发真 AI（paleo 场景）');
       app.deepGlobe(); await time.tick(2000);
       check(camera.zoom === 1.35 && camera.pitch === 0, '全球入口复用深时全景相机');
       const late = hold('t0390'); app.gotoPeriod('devonian'); await flush();

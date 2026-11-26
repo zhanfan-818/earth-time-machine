@@ -1,10 +1,11 @@
 // 第五轮：分割角调节+两位小数提示、悬浮栏近边磁吸、深时底部纪元轴紧凑化。
 import { launch, gotoApp, sleep, reporter } from './harness.mjs';
+import { fileURLToPath } from 'node:url';
 
 const { browser, page: p, errs } = await launch();
 const { check, finish } = reporter();
 await gotoApp(p);
-const SHOTS = 'E:/ds工作区/.tmp-shots';
+const SHOTS = fileURLToPath(new URL('./shots/', import.meta.url));
 const angle = () => p.evaluate(() => window.__app.state.compare.angle);
 const badge = () => p.evaluate(() => {
   const b = document.querySelector('.swipe-angle');
@@ -132,7 +133,7 @@ const bar = await p.evaluate(() => {
   const r = el.getBoundingClientRect();
   return {
     h: r.height, top: r.top, bottom: r.bottom, vh: innerHeight,
-    eras: document.querySelectorAll('.deep-era').length,
+    eras: document.querySelectorAll('.deep-era:not(.deep-modern)').length,
     chips: document.querySelectorAll('.deep-period').length,
     note: document.getElementById('deep-note').textContent,
     status: !!document.getElementById('deep-texture-status')
@@ -146,16 +147,15 @@ check('C3 chip still selects period', await p.evaluate(() => document.getElement
 await p.screenshot({ path: SHOTS + '/r5-deeptime-compact.png' });
 await p.click('#deep-exit'); await sleep(1400);
 
-// 移动端：卡片仍在纪元轴上方、轴可横滑
+// 移动端：深时无浮动讲解卡、轴可横滑
 await p.setViewport({ width: 390, height: 844 }); await sleep(500);
 await p.click('#btn-deeptime'); await sleep(2200);
 const mob = await p.evaluate(() => {
   const bar = document.getElementById('deeptime-bar').getBoundingClientRect();
-  const card = document.getElementById('context-card').getBoundingClientRect();
   const strip = document.getElementById('deep-strip');
-  return { cardBottom: card.bottom, barTop: bar.top, barH: bar.height, scrollable: strip.scrollWidth > strip.clientWidth };
+  return { cardGone: getComputedStyle(document.getElementById('context-card')).display === 'none', barH: bar.height, scrollable: strip.scrollWidth > strip.clientWidth };
 });
-check('C4 mobile card above bar & strip scrollable', mob.cardBottom <= mob.barTop + 2 && mob.scrollable, JSON.stringify(mob));
+check('C4 mobile no floating card & strip scrollable', mob.cardGone && mob.scrollable, JSON.stringify(mob));
 await p.screenshot({ path: SHOTS + '/r5-deeptime-mobile.png' });
 
 await finish(browser, errs);

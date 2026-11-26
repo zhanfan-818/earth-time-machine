@@ -1,0 +1,27 @@
+import puppeteer from 'puppeteer-core';
+import { fileURLToPath } from 'node:url';
+const EDGE = process.env.AGENT_BROWSER || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+const OUT = fileURLToPath(new URL('./shots/', import.meta.url));
+const TARGET = process.argv[2] || 'http://localhost:4173/';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-webgl'] });
+const p = await browser.newPage();
+await p.setViewport({ width: 1600, height: 1000 });
+await p.goto(TARGET, { waitUntil: 'networkidle2', timeout: 60000 });
+await p.waitForFunction('window.__app && window.__app.map.loaded()', { timeout: 45000 });
+await p.click('#intro-start'); await sleep(1200);
+await p.click('#btn-deeptime'); await sleep(2500);
+await p.click('.deep-item[data-id="jurassic"]'); await sleep(2200);
+await p.screenshot({ path: OUT + '/inline-top-desktop.png' });
+await p.evaluate(() => document.querySelector('.sidebar-tab[data-panel="panel-life"]').click()); await sleep(400);
+await p.click('.life-event[data-id="kpg"]'); await sleep(2200);
+await p.screenshot({ path: OUT + '/inline-top-life.png' });
+await p.click('#life-detail .deep-detail-back'); await sleep(800);
+await p.screenshot({ path: OUT + '/inline-back-list.png' });
+await p.setViewport({ width: 390, height: 844 }); await sleep(800);
+if (await p.evaluate(() => document.getElementById('sidebar').classList.contains('collapsed'))) { await p.click('#sidebar-toggle'); await sleep(600); }
+await p.evaluate(() => document.querySelector('.sidebar-tab[data-panel="panel-deeptime"]').click()); await sleep(400);
+await p.click('.deep-item[data-id="cambrian"]'); await sleep(2200);
+await p.screenshot({ path: OUT + '/inline-top-mobile.png' });
+console.log('shots done');
+await browser.close();

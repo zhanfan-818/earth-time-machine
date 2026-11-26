@@ -162,11 +162,16 @@ function harness() {
   function init(file, name) { load(file, [name]); context[name](app); }
   const byId = id => document.getElementById(id);
   const button = text => byId('context-card').querySelectorAll('button').find(n => n.textContent === text);
-  return { app, calls, document, window, init, byId, button, tick, settle, flushMutations, voyager, requests, Node };
+  return { app, calls, document, window, init, byId, button, tick, settle, flushMutations, voyager, requests, Node, ctx: context, expose: (file, names) => load(file, names) };
 }
 
 function navigation() { const h = harness(); h.init('theaters.js', 'initTheaters'); h.init('routes.js', 'initRoutes'); return h; }
-function search() { const h = navigation(); h.init('search.js', 'initSearch'); return h; }
+function search() {
+  const h = navigation();
+  h.expose('cities.js', ['setCities', 'lookupCity', 'searchCities', 'citiesReady']);
+  h.init('search.js', 'initSearch');
+  return h;
+}
 const photon = features => ({ ok: true, json: async () => ({ features }) });
 
 test('old same-word requests cannot overwrite a new query session or reopen after outside click', async () => {
@@ -429,4 +434,139 @@ test('tools and compare handles support keyboard movement/reset while retaining 
     assert.equal(target.classList.contains('docked'), true); h.document.querySelector(tabSelector).click(); assert.equal(target.classList.contains('floating'), true);
     reset.click(); assert.equal(target.classList.contains('floating'), false);
   }
+});
+
+/* ---- 目录外小城市地理编码（千问球 geo 导航） ---- */
+const geoFeature = (name, coords, osm_key, osm_value) => ({ properties: { name, osm_key, osm_value, country: '中国' }, geometry: { type: 'Point', coordinates: coords } });
+const geocodeHarness = () => { const h = search(); h.expose('search.js', ['geocodePlace']); return h; };
+
+test('geocodePlace picks the city itself, not the same-name railway station or motorway junction', async () => {
+  const h = geocodeHarness();
+  const pending = h.ctx.geocodePlace('商丘');
+  assert.match(h.requests[0].url, /limit=20/);
+  h.requests[0].resolve(photon([
+    geoFeature('商丘', [115.6518, 34.446], 'railway', 'station'),
+    geoFeature('商丘', [115.5658, 34.3667], 'highway', 'motorway_junction'),
+    geoFeature('商丘市', [115.6507, 34.4168], 'place', 'city'),
+  ]));
+  const hit = await pending;
+  assert.equal(hit.name, '商丘市');
+  assert.deepEqual(hit.coords, [115.6507, 34.4168]);
+  assert.equal(h.requests.length, 1);
+});
+
+test('multilingual OSM names match on their Chinese part, so the city beats the county centroid', async () => {
+  const h = geocodeHarness();
+  const pending = h.ctx.geocodePlace('库尔勒');
+  h.requests[0].resolve(photon([
+    geoFeature('库尔勒市', [85.716, 41.673], 'place', 'county'),
+    geoFeature('库尔勒市 كورلا', [86.174, 41.724], 'place', 'city'),
+  ]));
+  const hit = await pending;
+  assert.equal(hit.name, '库尔勒市');
+  assert.deepEqual(hit.coords, [86.174, 41.724]);
+});
+
+test('when no administrative place is recalled, geocodePlace retries with the 市 suffix', async () => {
+  const h = geocodeHarness();
+  const pending = h.ctx.geocodePlace('香格里拉');
+  h.requests[0].resolve(photon([
+    geoFeature('香格里拉', [121.413, 28.665], 'landuse', 'residential'),
+    geoFeature('香格里拉', [117.326, 31.879], 'place', 'neighbourhood'),
+  ]));
+  await h.settle();
+  assert.equal(h.requests.length, 2);
+  assert.equal(new URL(h.requests[1].url).searchParams.get('q'), '香格里拉市');
+  h.requests[1].resolve(photon([geoFeature('香格里拉市 སེམས་ཀྱི་ཉི་ཟླ།', [99.704, 27.836], 'place', 'city')]));
+  const hit = await pending;
+  assert.equal(hit.name, '香格里拉市');
+  assert.deepEqual(hit.coords, [99.704, 27.836]);
+});
+
+test('a same-name road is refused rather than used as a destination', async () => {
+  const h = geocodeHarness();
+  const pending = h.ctx.geocodePlace('剑桥');
+  h.requests[0].resolve(photon([geoFeature('剑桥路', [115.77, 28.213], 'highway', 'primary')]));
+  await h.settle();
+  h.requests[1].resolve(photon([]));
+  await h.settle();
+  h.requests[2].resolve(photon([]));
+  assert.equal(await pending, null);
+  assert.equal(h.requests.length, 3);
+});
+
+test('a named scenic area counts as a destination even without an administrative place', async () => {
+  const h = geocodeHarness();
+  const pending = h.ctx.geocodePlace('阆中古城');
+  h.requests[0].resolve(photon([
+    geoFeature('阆中古城', [105.96, 31.58], 'railway', 'station'),
+    geoFeature('阆中古城', [105.965, 31.577], 'tourism', 'theme_park'),
+  ]));
+  const hit = await pending;
+  assert.deepEqual(hit.coords, [105.965, 31.577]);
+});
+
+/* ---- 内置中国行政区划离线索引（第一级地名解析） ---- */
+const citiesData = JSON.parse(readFileSync(new URL('../src/data/cities-cn.json', import.meta.url), 'utf8'));
+const indexed = () => { const h = geocodeHarness(); h.ctx.setCities(citiesData.places); return h; };
+
+test('offline index covers the county-level cities the guide ball used to miss, with sane WGS-84 coordinates', () => {
+  assert.ok(citiesData.places.length > 3000, `条目过少：${citiesData.places.length}`);
+  assert.equal(citiesData.crs, 'WGS-84');
+  assert.match(citiesData.source, /AreaCity/);
+  for (const p of citiesData.places) {
+    assert.ok(p.name.length >= 2 && !p.alias.includes(p.name), `名称异常：${p.name}`);
+    const [lng, lat] = p.coords;
+    assert.ok(Number.isFinite(lng) && Number.isFinite(lat) && lng > 70 && lng < 140 && lat > 3 && lat < 55,
+      `坐标不在中国范围内：${p.name} ${p.coords}`);
+  }
+  for (const probe of ['商丘', '丽江', '香格里拉', '婺源', '阆中', '敦煌', '瑞金', '库尔勒']) {
+    assert.ok(citiesData.places.some(p => p.name === probe || p.alias.includes(probe)), `缺少小城市：${probe}`);
+  }
+});
+
+test('domestic city resolves from the index without any network request', async () => {
+  const h = indexed();
+  const hit = await h.ctx.geocodePlace('商丘');
+  assert.equal(h.requests.length, 0, '离线命中不应请求 Photon');
+  assert.equal(hit.name, '商丘');
+  assert.match(hit.sub, /地级 · 商丘市/);
+  assert.deepEqual(hit.coords, [115.6508, 34.4165]);
+});
+
+test('suffix, full name and pinyin spellings of one city all land on the same point', () => {
+  const h = indexed();
+  const coords = ['商丘', '商丘市', 'shangqiu', ' Shang Qiu '].map(q => h.ctx.lookupCity(q)?.coords.join());
+  assert.equal(new Set(coords).size, 1, JSON.stringify(coords));
+  assert.ok(coords[0], '存在未命中的写法');
+});
+
+test('the index prefers the city over a same-named district or county and refuses substring matches', () => {
+  const h = indexed();
+  assert.match(h.ctx.lookupCity('西安').sub, /地级/, '「西安」不该落到辽源市的西安区');
+  assert.equal(h.ctx.lookupCity('伊宁').name, '伊宁市', '「伊宁」不该落到二十公里外的伊宁县');
+  for (const notAPlace of ['南京路', '去商丘', '朝阳区', '鼓楼区']) {
+    assert.equal(h.ctx.lookupCity(notAPlace), null, `${notAPlace} 不该被本地猜测`);
+  }
+});
+
+test('an ambiguous name falls through to online geocoding instead of guessing a city', async () => {
+  const h = indexed();
+  const pending = h.ctx.geocodePlace('朝阳区');
+  assert.match(h.requests[0].url, /limit=20/);
+  h.requests[0].resolve(photon([geoFeature('朝阳区', [116.486, 39.921], 'place', 'county')]));
+  assert.deepEqual((await pending).coords, [116.486, 39.921]);
+});
+
+test('the search box offers index hits for small cities before the network answers', async () => {
+  const h = search();
+  h.ctx.setCities(citiesData.places);
+  const input = h.byId('search-input'), results = h.byId('search-results');
+  input.value = '商丘'; input.focus(); await h.tick(350);
+  assert.match(results.textContent, /商丘/, '等待 Photon 期间就该给出本地候选');
+  assert.match(results.textContent, /内置索引/);
+  h.requests[0].reject(new Error('network')); await h.settle();
+  let chosen; h.app.gotoPlace = p => chosen = p;
+  results.querySelectorAll('.search-item')[0].click();
+  assert.equal(chosen.name, '商丘');
 });

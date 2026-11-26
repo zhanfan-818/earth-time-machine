@@ -55,9 +55,12 @@ function assertMirror(label, s, { stopCount = null } = {}) {
   check(`${label} trail identical`, eq(A.doneCoords, B.doneCoords), `lenA=${A.doneCoords?.length} lenB=${B.doneCoords?.length}`);
 }
 
-// 1) 首次进入对比停靠点：mapB 懒创建（load 后镜像）——四渡赤水 9 站主航线
+// 1) 进入停靠点不再自动对比：手动开启后 mapB 懒创建（load 后镜像）——四渡赤水 9 站主航线
 await p.evaluate(() => window.__app.startFollow('long-march', 3)); await sleep(3600);
-let s = await state(); let m = await both();
+let s = await state();
+check('stop entry stays explore', s.mode === 'explore', s.mode);
+await clickCardBtn('今昔对比'); await sleep(3000);
+s = await state(); let m = await both();
 assertMirror('parent stop3', { ...s, ...m }, { stopCount: 9 });
 check('parent stop3 title', (await p.evaluate(() => document.querySelector('#context-card .card-title')?.textContent)) === '茅台渡口·四渡赤水');
 await p.screenshot({ path: OUT + '/97-compare-both-lines.png' });
@@ -100,8 +103,11 @@ check('exit to explore', s.mode === 'explore' && !s.follow, JSON.stringify({ mod
 check('A route cleared', !m.A.hasLine && m.A.routeCoords === null, JSON.stringify({ hasLine: m.A.hasLine, rc: m.A.routeCoords }));
 check('B route cleared', !m.B.hasLine && m.B.routeCoords === null, JSON.stringify({ hasLine: m.B.hasLine, rc: m.B.routeCoords }));
 
-// 7) 另一条航线（丝绸之路·敦煌 3 段细读）：mapB 复用，两图同样有虚线
+// 7) 另一条航线（丝绸之路·敦煌 3 段细读）：手动开启对比后 mapB 复用，两图同样有虚线
 await p.evaluate(() => window.__app.startFollow('silk-road', 1)); await sleep(3600);
+s = await state();
+check('silk entry stays explore', s.mode === 'explore', s.mode);
+await clickCardBtn('今昔对比'); await sleep(3000);
 s = await state(); m = await both();
 assertMirror('silk-road dunhuang', { ...s, ...m }, { stopCount: 7 });
 await clickCardBtn('展开细读'); await sleep(3600);

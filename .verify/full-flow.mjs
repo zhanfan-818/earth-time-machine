@@ -164,7 +164,7 @@ try {
       if (note.snapshot.compare) assert.equal(state.compare.split, .37);
     }
   });
-  await check('15时期和20生命事件入口、独立问题、静态讲解完整', async () => {
+  await check('15时期和20生命事件入口、独立问题、深时 AI 讲解完整', async () => {
     const count = await page.evaluate(async () => {
       if (__app.state.mode !== 'deeptime') __app.enterDeepTime();
       const frame = () => new Promise(r => requestAnimationFrame(r)); let periods = 0, events = 0;
@@ -173,9 +173,18 @@ try {
       return { periods, events };
     });
     assert.deepEqual(count, { periods: 15, events: 20 });
-    const buttons = await page.$$('#context-card button');
-    for (const b of buttons) if (await b.evaluate(e => e.textContent === '静态 AI 讲解')) { await b.scrollIntoView(); await b.click(); break; }
-    assert.match(await page.$eval('#ai-body', e => e.textContent), /静态 AI 生成/);
+    // 目录点击后介绍内嵌在侧栏（浮动卡隐藏）：在当前可见容器内点击 AI 讲解按钮
+    await page.evaluate(() => {
+      const ids = ['deeptime-detail', 'life-detail', 'context-card'];
+      const nodes = ids.map(id => document.getElementById(id));
+      const root = nodes.find(n => n && !n.classList.contains('hidden'));
+      if (!root) throw new Error(`no visible intro root: ${ids.map((id, i) => `${id}=${nodes[i] ? 'present' : 'MISSING'}`).join(',')} mode=${__app.state.mode}`);
+      [...root.querySelectorAll('button')].find(b => b.textContent === 'AI 解说').click();
+    });
+    await page.waitForFunction(() => /尚未配置|暂不可用/.test(document.getElementById('ai-body').textContent), { timeout: 25000 });
+    assert.equal(await page.$eval('#ai-panel .ai-head span', e => e.textContent), '深时 AI 解说');
+    await page.evaluate(() => [...document.querySelectorAll('#ai-body button')].find(b => b.textContent === '阅读本地参考').click());
+    assert.match(await page.$eval('#ai-body', e => e.textContent), /非实时 AI/);
     await click('#ai-close'); await click('#deep-exit');
   });
   await check('本地地名搜索可键盘选择并进入对比', async () => {
