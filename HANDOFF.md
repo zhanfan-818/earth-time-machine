@@ -38,6 +38,7 @@ Updated: 2026-11-21T07:16:18+00:00 | Status: **done** | Owner: Qoder
 - vite preview(sirv) 启动缓存 dist 清单：每次 rebuild 后必须重启 preview 并校验 served hash==dist hash
 - 工作副本 C:/Users/RAHUYU/Documents/Qoder/2026-11-20/d458e3a6/earth-timemachine 为唯一施工地
 - MapLibre v6 无 default export(import * as)；Vite8 manualChunks 必须函数；tile 用区域 wayback-usw2
+- 无 GUI 环境（agent 软件）里的 git↔GitHub 走 `node scripts/gh-git.mjs <push|fetch|ls-remote|status|doctor>`：它注入 `http.sslBackend=schannel`（本机 git 默认 openssl 到 github.com 被 RST）并在 URL 里钉住账号（凭据管理器存了多账号，否则弹选择框永久挂起）；token 只运行时读取，不回显不落盘，且不产生任何 git config 变更
 
 ## Decisions in last work unit
 - 构图不用 easeTo offset，改反解相机中心（offset 恒0） (reason: MapLibre v6 下 offset 像素语义随视口缩放（移动端实测×2.4），反解中心在所有视口语义一致)

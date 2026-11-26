@@ -159,27 +159,43 @@ async function syncTrackingRefs(repo, cwd, refspecs) {
   }
 }
 
+const TLS_ERR = /SSL|TLS|schannel|Recv failure|Connection was reset|handshake|shutdown/i;
+const AUTH_ERR = /prompt|interactivity|could not read|Authentication failed|401|403/i;
+
+// 依次尝试 schannel 与 git 默认 TLS 后端（本机两种都出现过单边不通），返回生效的后端参数。
+async function transport(mode, repo, opts, user, extraCfg = []) {
+  const backends = process.platform === 'win32' ? [['-c', 'http.sslBackend=schannel'], []] : [[]];
+  let res = null;
+  for (const tls of backends) {
+    const r = await run([...tls, ...extraCfg, ...authFixups(), mode, authedUrl(repo, user), ...opts.rest],
+      { cwd: opts.cwd, env: baseEnv() });
+    res = { r, tls };
+    if (r.code === 0) break;
+    if (!TLS_ERR.test(`${r.err}\n${r.out}`)) break;
+    if (tls !== backends[backends.length - 1]) console.error(`（${tls.length ? 'schannel' : 'git 默认'} TLS 后端不通，换后端重试）`);
+  }
+  return res;
+}
+
 async function cmdTransmit(opts, mode) {
   const repo = normalizeRepo(opts.repo) || await originRepo(opts.cwd);
   if (!repo) { console.error('无法解析仓库地址：请在 git 仓库内运行（或用 --cwd 指向仓库根），也可用 --repo <url|owner/name>'); process.exitCode = 2; return; }
   const owner = repo.path.split('/')[0];
-  let r = await run([...tlsFixups(), ...authFixups(), mode, authedUrl(repo, opts.user), ...opts.rest],
-    { cwd: opts.cwd, env: baseEnv() });
-  // 若调用方显式给的 --user 与凭据库里账号不一致，回退到仓库 owner 再试一次（仍全程非交互）。
-  if (r.code !== 0 && opts.user && opts.user !== owner && /prompt|interactivity|Authentication failed|401|403/i.test(r.err)) {
+  let { r, tls } = await transport(mode, repo, opts, opts.user);
+  // 调用方显式给的 --user 与凭据库账号不一致时，回退到仓库归属账号再试（仍全程非交互）。
+  if (r.code !== 0 && opts.user && opts.user !== owner && AUTH_ERR.test(r.err)) {
     console.error(`（--user ${opts.user} 认证失败，改用仓库归属账号 ${owner} 重试）`);
-    r = await run([...tlsFixups(), ...authFixups(), mode, authedUrl(repo, owner), ...opts.rest],
-      { cwd: opts.cwd, env: baseEnv() });
+    ({ r, tls } = await transport(mode, repo, opts, owner));
   }
   // 仍失败（例如凭据管理器不可用/无 manager）：从凭据存储取一次凭据，用 askpass 环境变量注入重试。
-  if (r.code !== 0 && /prompt|interactivity|Authentication failed|could not read|401|403/i.test(r.err)) {
+  if (r.code !== 0 && AUTH_ERR.test(r.err)) {
     for (const u of [...new Set([owner, opts.user])]) {
       const cred = await fillCredential(u);
       if (!cred) continue;
-      r = await withAskpass(cred, env => run(
-        [...tlsFixups(), '-c', 'credential.helper=', mode, authedUrl(repo, cred.username), ...opts.rest],
+      r = (await withAskpass(cred, env => run(
+        [...tls, '-c', 'credential.helper=', mode, authedUrl(repo, cred.username), ...opts.rest],
         { cwd: opts.cwd, env: { ...baseEnv(), ...env } },
-      ));
+      )));
       if (r.code === 0) break;
     }
   }
@@ -203,7 +219,7 @@ async function cmdStatus(opts) {
   if (!repo) { console.error('无法解析仓库地址'); process.exitCode = 2; return; }
   const local = await run(['rev-parse', 'HEAD'], { cwd: opts.cwd });
   const branch = await run(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: opts.cwd });
-  const remote = await run([...tlsFixups(), ...authFixups(), 'ls-remote', authedUrl(repo, opts.user), 'refs/heads/main'], { cwd: opts.cwd, env: baseEnv() });
+  const { r: remote } = await transport('ls-remote', repo, { cwd: opts.cwd, rest: ['refs/heads/main'] }, opts.user);
   const remoteSha = (remote.out.match(/^([0-9a-f]{40})/) || [])[1];
   console.log('branch       =', branch.out.trim());
   console.log('local HEAD   =', local.out.trim().slice(0, 7));
@@ -225,7 +241,7 @@ async function cmdDoctor(opts) {
   const repo = normalizeRepo(opts.repo) || await originRepo(opts.cwd);
   const user = opts.user || repo?.path.split('/')[0];
   console.log('git            =', v.out.trim());
-  console.log('platform       =', process.platform, process.platform === 'win32' ? '(启用 schannel TLS 后端)' : '(使用 git 默认 TLS 后端)');
+  console.log('platform       =', process.platform, process.platform === 'win32' ? '(schannel → git 默认 双后端自动回退)' : '(使用 git 默认 TLS 后端)');
   console.log('cred.helper    =', (helper.out.trim() || '(未配置)').replace(/\s+/g, ' '));
   console.log('repo           =', repo ? `${repo.host}/${repo.path}` : '(未解析到，请在仓库内运行或用 --repo)');
   console.log('username       =', user || '(未解析到)');
