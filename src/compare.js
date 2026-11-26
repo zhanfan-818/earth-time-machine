@@ -160,6 +160,7 @@ export function initCompare(app) {
     ensureMapB();
     app.state.mode = 'compare';
     document.getElementById('btn-compare').setAttribute('aria-pressed', 'true');
+    app.refreshStopCard?.();
     app.setMeasure(false);
     document.getElementById('tool-measure').disabled = true;
     show(mapBEl); show(handle);
@@ -185,6 +186,7 @@ export function initCompare(app) {
     app.mapB?.stop();
     app.state.mode = 'explore';
     document.getElementById('btn-compare').setAttribute('aria-pressed', 'false');
+    app.refreshStopCard?.();
     document.getElementById('tool-measure').disabled = false;
     hide(mapBEl); hide(handle);
     angleBadge.classList.remove('show');

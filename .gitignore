@@ -24,3 +24,29 @@ tianchi-post.md
 .*.qoder.site
 .DS_Store
 Thumbs.db
+
+# 本地交接卡（含真实姓名与队友 GitHub 用户名，仅本地+备份）
+PROJECT-CARD.md
+
+# 贴图母图与临时资产目录（派生结果在 public/paleo/，母图走本地备份）
+paleo-masters-final/
+.verify/cdn/
+.verify/paleo-backup-1119/
+.verify/paleo-final-png/
+
+# 一次性产物与日志
+.verify/pr1.patch
+.verify/*-results.json
+.verify/*.log
+.verify/urls.txt
+.verify/npm-test-out.txt
+.verify/live-index.html
+.verify/t0170-before.jpg
+
+# 发帖/发图与素材打包辅助（含天池账号 ID 或队友姓名，不入库）
+.verify/compose-final-body.mjs
+.verify/gh-pr-merge-retry.mjs
+.verify/serve-post-body.mjs
+.verify/tianchi-*.mjs
+.verify/zip-*.py
+.verify/paleo-to-png.ps1

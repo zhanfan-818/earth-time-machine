@@ -2,6 +2,7 @@ import { ERAS, PERIODS, LIFE_EVENTS, DEEP_META } from './deeptime-data.js';
 import { TEXTURES, ART_TEXTURES, PALEO_ATTRIBUTION, PALEO_CITATION } from './deeptime-textures.js';
 import { PALEO_PROTOCOL, masterKey, loadMaster, preloadMaster } from './paleo-tiles.js';
 import { el, show, hide, toast } from './ui.js';
+import { toolsDock } from './toolsdrag.js';
 
 const PLAY_INTERVAL = 6000;
 const FADE_MS = 1100;
@@ -31,9 +32,7 @@ export function initDeepTime(app) {
   const strip = document.getElementById('deep-strip');
   const list = document.getElementById('deeptime-list');
   const lifeList = document.getElementById('life-list');
-  const card = document.getElementById('context-card');
   const aiPanel = document.getElementById('ai-panel');
-  const aiBody = document.getElementById('ai-body');
   const nameEl = document.getElementById('deep-name');
   const maEl = document.getElementById('deep-ma');
   const playBtn = document.getElementById('deep-play');
@@ -45,6 +44,22 @@ export function initDeepTime(app) {
   const retryBtn = el('button', { id: 'deep-texture-retry', class: 'btn hidden', type: 'button', text: '重试古地理图' });
   controls.append(rotateBtn, textureStatus, retryBtn);
 
+  // 底部纪元栏整条收起：只留一条「展开时间轴」窄柄，画面完全让给地球；再点复位
+  const collapseBtn = document.getElementById('deep-collapse');
+  const collapseGlyph = collapseBtn.querySelector('.deep-collapse-glyph');
+  const collapseText = collapseBtn.querySelector('.deep-collapse-text');
+  function setDeepCollapsed(on) {
+    bar.classList.toggle('deep-collapsed', on);
+    collapseBtn.setAttribute('aria-expanded', String(!on));
+    collapseGlyph.textContent = on ? '▴' : '▾';
+    collapseText.textContent = on ? '展开时间轴' : '收起';
+    collapseBtn.setAttribute('aria-label', on ? '展开演化时间轴' : '收起演化时间轴');
+    collapseBtn.title = on ? '展开时间轴' : '收起时间轴，把画面还给地球';
+    scheduleLayout();
+    scheduleRefit(60);
+  }
+  collapseBtn.addEventListener('click', () => setDeepCollapsed(!bar.classList.contains('deep-collapsed')));
+
   let active = false;
   let current = 0, selectedEvent = null;
   let playing = false, timer = null;
@@ -53,8 +68,14 @@ export function initDeepTime(app) {
   let textureSession = null, textureState = 'idle', textureError = '';
   let savedTab = 'panel-theaters';
   let savedMaxZoom = 19, savedCamera = null;
-  const aiHeading = aiPanel.querySelector('.ai-head span');
-  let savedAIHeading = null, savedAILabel = null;
+  let savedTools = null, toolsAuto = false;
+  // 深时介绍只内嵌在侧栏面板：点击目录小板块才展示，不再使用右侧浮动讲解卡
+  const detailHosts = {
+    'panel-deeptime': { detail: document.getElementById('deeptime-detail'), list: document.getElementById('deeptime-list-view') },
+    'panel-life': { detail: document.getElementById('life-detail'), list: document.getElementById('life-list-view') }
+  };
+  let inlineFrom = null;
+  const contentRoots = () => Object.values(detailHosts).map(h => h.detail);
   const motionAllowed = () => active && !document.hidden && !reducedMotion.matches;
 
   /* ---------- 纹理层 ---------- */
@@ -102,10 +123,11 @@ export function initDeepTime(app) {
     textureStatus.title = text;
     textureStatus.dataset.state = textureState;
     retryBtn.classList.toggle('hidden', textureState !== 'error');
-    card.querySelectorAll('.deep-card-texture-status').forEach(n => { n.textContent = text; });
-    const cardRetry = card.querySelector('.deep-card-texture-retry');
-    cardRetry?.classList.toggle('hidden', textureState !== 'error');
-    card.setAttribute('aria-busy', String(textureState === 'loading'));
+    for (const root of contentRoots()) {
+      root.querySelectorAll('.deep-card-texture-status').forEach(n => { n.textContent = text; });
+      root.querySelector('.deep-card-texture-retry')?.classList.toggle('hidden', textureState !== 'error');
+      root.setAttribute('aria-busy', String(textureState === 'loading'));
+    }
     scheduleLayout();
   }
 
@@ -280,14 +302,16 @@ export function initDeepTime(app) {
       // 移动端侧栏为覆盖层，不参与构图挤压
       if (r.width > 40 && r.right < vw * 0.6) left = Math.max(left, r.right + gap);
     }
-    if (!card.classList.contains('hidden') && !card.classList.contains('collapsed')) {
-      const r = card.getBoundingClientRect();
-      if (r.width > 40 && r.height > 40) {
-        if (r.width > vw * 0.6 && r.top > vh * 0.35) {
-          // 底部抽屉：允许球体下缘探入抽屉后被遮，保持移动端体量
-          bottom = Math.min(bottom, r.top + r.height * 0.45 - gap);
-        } else if (r.left + r.width / 2 > vw / 2) right = Math.min(right, r.left - gap);
-        else left = Math.max(left, r.right + gap);
+    // 工具栏（深时顶部横条）也参与让位，球体不压在其下
+    const tl = document.querySelector('.tools');
+    if (tl && !tl.classList.contains('hidden') && !tl.classList.contains('docked')) {
+      const r = tl.getBoundingClientRect();
+      if (r.width > 20 && r.height > 20) {
+        if (r.width > r.height) {
+          if (r.top + r.height / 2 <= vh / 2) top = Math.max(top, r.bottom + gap);
+          else bottom = Math.min(bottom, r.top - gap);
+        } else if (r.left + r.width / 2 <= vw / 2) left = Math.max(left, r.right + gap);
+        else right = Math.min(right, r.left - gap);
       }
     }
     if (!bar.classList.contains('hidden')) bottom = Math.min(bottom, bar.getBoundingClientRect().top - gap);
@@ -302,7 +326,16 @@ export function initDeepTime(app) {
     const fw = r.right - r.left, fh = r.bottom - r.top;
     const map = app.map, z = map.getZoom();
     const c = anchor || fitCenter || map.getCenter().toArray();
-    const a = map.project([c[0] + 89.9, c[1]]), b = map.project([c[0] - 89.9, c[1]]);
+    // 标定球体屏幕直径：取相机中心（恒投影于视口中心）两侧对跖地平线点，
+    // 弦长与画布偏移/方位/锚点纬度无关，避免构图中心移动时标定漂移导致球体缩胀
+    const cc = map.getCenter();
+    const d2r = Math.PI / 180;
+    const az = Math.PI / 2 + map.getBearing() * d2r;
+    const lat1 = cc.lat * d2r;
+    const lat2 = Math.asin(Math.cos(lat1) * Math.cos(az));
+    const lng2 = cc.lng + Math.atan2(Math.sin(az) * Math.cos(lat1), -Math.sin(lat1) * Math.sin(lat2)) / d2r;
+    const a = map.project([lng2, lat2 / d2r]);
+    const b = map.project([lng2 + 180, -lat2 / d2r]);
     const k = Math.min(420, Math.max(80, Math.hypot(a.x - b.x, a.y - b.y) / Math.pow(2, z)));
     // k 随 zoom 轻微漂移（透视），不动点迭代预补偿，减少收敛轮数
     const F = GLOBE_FILL * Math.min(fw, fh);
@@ -335,12 +368,10 @@ export function initDeepTime(app) {
       refitTimer = setTimeout(() => scheduleRefit(60), 850); // 一轮收敛复核（球面非线性残差）
     }, ms);
   }
-  // 侧栏收展、讲解卡开合/折叠、视口变化 => 球体平滑重新构图
+  // 侧栏收展、视口变化 => 球体平滑重新构图
   const layoutMut = new MutationObserver(() => scheduleRefit());
   layoutMut.observe(document.querySelector('.sidebar'), { attributes: true, attributeFilter: ['class'] });
-  layoutMut.observe(card, { attributes: true, attributeFilter: ['class'] });
   // 入场动画/收展过渡结束后的几何落位也要重新构图
-  card.addEventListener('animationend', () => scheduleRefit(120));
   document.querySelector('.sidebar').addEventListener('transitionend', () => scheduleRefit(120));
   window.addEventListener('resize', () => scheduleRefit(220));
   function stopOwnedCamera() {
@@ -424,7 +455,7 @@ export function initDeepTime(app) {
             el('span', { class: 'theater-en', text: `${p.en} · ${maText(p)}` })
           ])
         ]);
-        item.addEventListener('click', () => selectPeriod(p.id));
+        item.addEventListener('click', () => selectPeriod(p.id, { inlineFrom: 'panel-deeptime' }));
         list.appendChild(item);
       }
       // 底部时间轴：大板块（宙/代）下挂小板块（代/纪）；单板块宙只保留可点击的板块头
@@ -446,6 +477,17 @@ export function initDeepTime(app) {
       ]);
       strip.appendChild(group);
     }
+    // 纪元轴末尾「现代」板块：点击退出深时回到 2014–2026 现代影像
+    strip.appendChild(el('div', { class: 'deep-era deep-modern', style: '--era-color:#f5f7fb' }, [
+      el('button', {
+        class: 'deep-era-head deep-era-single', type: 'button',
+        title: 'Modern · 2014–2026', 'aria-label': '进入现代模式',
+        onclick: () => app.exitDeepTime()
+      }, [
+        el('span', { class: 'deep-era-name', text: '现代' }),
+        el('small', { text: '2014–2026' })
+      ])
+    ]));
     strip.addEventListener('click', e => {
       const btn = e.target.closest('.deep-period, .deep-era-head[data-id]');
       if (btn) selectPeriod(btn.dataset.id);
@@ -491,7 +533,7 @@ export function initDeepTime(app) {
     maEl.title = textureDate(PERIODS[current]);
   }
 
-  /* ---------- 信息卡（复用讲解栏的拖动/拉伸/收起） ---------- */
+  /* ---------- 侧栏内嵌介绍内容 ---------- */
   const questionNode = question => question ? el('p', { class: 'anchor-text deep-question', text: `思考问题：${question}` }) : null;
 
   function lifeCard(l) {
@@ -528,22 +570,23 @@ export function initDeepTime(app) {
     ]);
   }
 
-  function renderCard(p) {
+  function renderInto(node, p) {
     const era = eraOf(p);
     const lifeEvent = LIFE_EVENTS.find(ev => ev.id === selectedEvent && ev.period === p.id);
-    card.innerHTML = '';
-    card.appendChild(el('div', { class: 'card-head' }, [
+    const prefix = node.id;
+    node.innerHTML = '';
+    node.appendChild(el('button', { type: 'button', class: 'btn deep-detail-back', text: '← 返回上一级', 'aria-label': '返回上一级目录', onclick: () => closeInline() }));
+    node.appendChild(el('div', { class: 'card-head' }, [
       el('div', {}, [
         el('div', { class: 'card-kicker', text: `地球演化 · ${era.name}` }),
         el('div', { class: 'card-title', text: lifeEvent?.name || p.name }),
         el('div', { class: 'card-sub', text: `${p.name} ${p.en} · 时期范围：${maText(p)} · ${textureDate(p)}` })
-      ]),
-      el('button', { class: 'card-close', title: '关闭', 'aria-label': '关闭', html: '&times;', onclick: () => { hide(card); scheduleLayout(); } })
+      ])
     ]));
-    card.appendChild(el('p', { class: 'deep-card-texture-status' }));
-    card.appendChild(el('button', { type: 'button', class: 'btn deep-card-texture-retry hidden', text: '重试古地理图', onclick: () => showTexture(p) }));
-    if (era.intro) card.appendChild(el('p', { class: 'deep-era-intro', text: `${era.name}导读：${era.intro}` }));
-    card.appendChild(el('p', { class: 'card-narration', text: p.summary }));
+    node.appendChild(el('p', { class: 'deep-card-texture-status' }));
+    node.appendChild(el('button', { type: 'button', class: 'btn deep-card-texture-retry hidden', text: '重试古地理图', onclick: () => showTexture(p) }));
+    if (era.intro) node.appendChild(el('p', { class: 'deep-era-intro', text: `${era.name}导读：${era.intro}` }));
+    node.appendChild(el('p', { class: 'card-narration', text: p.summary }));
 
     const sections = [
       { id: 'geo', label: '海陆与气候', body: [
@@ -569,7 +612,7 @@ export function initDeepTime(app) {
       ) }
     ];
     const tabs = el('div', { class: 'card-tabs', role: 'tablist', 'aria-label': '时期内容', 'aria-orientation': 'horizontal' });
-    const panels = sections.map(s => el('div', { id: `deep-panel-${s.id}`, class: `anchor ${s.id}`, role: 'tabpanel', 'aria-labelledby': `deep-tab-${s.id}`, tabindex: '0' }, s.body));
+    const panels = sections.map(s => el('div', { id: `${prefix}-panel-${s.id}`, class: `anchor ${s.id}`, role: 'tabpanel', 'aria-labelledby': `${prefix}-tab-${s.id}`, tabindex: '0' }, s.body));
     const select = id => sections.forEach((s, i) => {
       const isOn = s.id === id;
       tabs.children[i].classList.toggle('active', isOn);
@@ -579,7 +622,7 @@ export function initDeepTime(app) {
       panels[i].classList.toggle('hidden', !isOn);
     });
     sections.forEach((s, i) => tabs.appendChild(el('button', {
-      id: `deep-tab-${s.id}`, type: 'button', class: 'card-tab', role: 'tab', 'aria-controls': `deep-panel-${s.id}`, text: s.label,
+      id: `${prefix}-tab-${s.id}`, type: 'button', class: 'card-tab', role: 'tab', 'aria-controls': `${prefix}-panel-${s.id}`, text: s.label,
       onclick: () => select(s.id),
       onkeydown: e => {
         let next;
@@ -593,32 +636,58 @@ export function initDeepTime(app) {
         tabs.children[next].focus();
       }
     })));
-    card.append(tabs, ...panels);
+    node.append(tabs, ...panels);
     select(lifeEvent ? 'life' : 'geo');
 
     const learning = p.learning;
     if (learning) {
       const items = [['observe', '观察方法'], ['evidence', '证据线索'], ['caution', '证据边界'], ['question', '思考问题']];
-      card.appendChild(el('section', { class: 'deep-learning', 'aria-label': '观察、证据与问题' }, items.flatMap(([key, label]) => learning[key] ? [
+      node.appendChild(el('section', { class: 'deep-learning', 'aria-label': '观察、证据与问题' }, items.flatMap(([key, label]) => learning[key] ? [
         el('div', { class: 'anchor-title', text: label }), el('p', { class: 'anchor-text', text: learning[key] })
       ] : [])));
     }
-    card.appendChild(el('div', { class: 'card-actions' }, [
-      el('button', { class: 'btn', text: '静态 AI 讲解', onclick: () => app.deepCommentary(p) }),
+    node.appendChild(el('div', { class: 'card-actions' }, [
+      el('button', { class: 'btn', text: 'AI 解说', onclick: () => app.deepCommentary(p) }),
       el('button', { class: 'btn deep-card-play', onclick: () => togglePlay() })
     ]));
     syncPlayButtons();
     syncTextureStatus();
-    card.appendChild(el('div', { class: 'card-note', text: `${DEEP_META.disclaimer} ${DEEP_META.dating}` }));
+    node.appendChild(el('div', { class: 'card-note', text: `${DEEP_META.disclaimer} ${DEEP_META.dating}` }));
     const prev = PERIODS[(current - 1 + PERIODS.length) % PERIODS.length];
     const next = PERIODS[(current + 1) % PERIODS.length];
-    card.appendChild(el('div', { class: 'card-nav' }, [
+    node.appendChild(el('div', { class: 'card-nav' }, [
       el('button', { class: 'card-nav-btn', text: `上一个：${prev.name}`, onclick: () => selectPeriod(prev.id) }),
       el('button', { class: 'card-nav-btn', text: `下一个：${next.name}`, onclick: () => selectPeriod(next.id) })
     ]));
   }
+  function openInline(panelId, p) {
+    inlineFrom = panelId;
+    // 跨面板跳转时复原另一面板的目录，避免留下隐藏列表/残留介绍
+    for (const [id, other] of Object.entries(detailHosts)) {
+      if (id !== panelId) { hide(other.detail); show(other.list); }
+    }
+    const host = detailHosts[panelId];
+    activateTab(panelId);
+    if (document.querySelector('.sidebar').classList.contains('collapsed')) app.openPanel?.(panelId);
+    hide(host.list);
+    renderInto(host.detail, p);
+    show(host.detail);
+    document.getElementById(panelId).scrollTop = 0;
+  }
+  function closeInline() {
+    if (!inlineFrom) return;
+    const host = detailHosts[inlineFrom];
+    inlineFrom = null;
+    hide(host.detail);
+    show(host.list);
+    host.list.querySelector('.deep-item.active, .life-event.active')?.focus();
+  }
+  function resetInline() {
+    inlineFrom = null;
+    for (const host of Object.values(detailHosts)) { hide(host.detail); show(host.list); }
+  }
 
-  function selectPeriod(id, { instant = false, eventId = null, autoplay = false } = {}) {
+  function selectPeriod(id, { instant = false, eventId = null, autoplay = false, inlineFrom: from = null } = {}) {
     const idx = PERIODS.findIndex(p => p.id === id);
     if (idx < 0 || !active) return;
     if (!autoplay) stopPlay();
@@ -633,8 +702,13 @@ export function initDeepTime(app) {
     const anchor = p.center || [10, 15];
     cameraEase({ anchor, ...deepFit(anchor), pitch: 0, duration: instant ? 0 : 1400 });
     syncSelection();
-    renderCard(p);
-    show(card);
+    if (from) openInline(from, p);
+    else if (inlineFrom) {
+      // 内嵌视图内的上一/下一与播放推进：介绍留在侧栏目录面板内
+      const host = detailHosts[inlineFrom];
+      renderInto(host.detail, p);
+      document.getElementById(inlineFrom).scrollTop = 0;
+    }
     scheduleLayout();
   }
 
@@ -642,17 +716,17 @@ export function initDeepTime(app) {
   function syncPlayButtons() {
     const disabled = reducedMotion.matches || document.hidden;
     const label = disabled ? '播放已停用（减少动态效果或页面隐藏）' : playing ? '暂停漂移' : '播放漂移';
-    playBtn.innerHTML = playing ? '&#10074;&#10074;' : '&#9654;';
+    playBtn.innerHTML = '&#9632;';
     playBtn.classList.toggle('playing', playing);
     playBtn.setAttribute('aria-label', label);
     playBtn.setAttribute('aria-pressed', String(playing));
     playBtn.title = label;
     playBtn.disabled = disabled;
-    card.querySelectorAll('.deep-card-play').forEach(btn => {
+    contentRoots().forEach(root => root.querySelectorAll('.deep-card-play').forEach(btn => {
       btn.textContent = label;
       btn.disabled = disabled;
       btn.setAttribute('aria-pressed', String(playing));
-    });
+    }));
   }
   function stopPlay() {
     playing = false;
@@ -682,34 +756,23 @@ export function initDeepTime(app) {
   document.getElementById('deep-next').addEventListener('click', () => selectPeriod(PERIODS[(current + 1) % PERIODS.length].id));
   document.getElementById('deep-exit').addEventListener('click', () => app.exitDeepTime());
 
-  /* ---------- AI 讲解（静态撰写，未接入实时模型） ---------- */
+  /* ---------- AI 讲解：委托实时视觉通道判读当前深时屏幕；离线时面板内可阅读预先撰写的本地参考 ---------- */
   app.deepCommentary = function (p) {
     app.cancelAI?.();
-    if (savedAIHeading === null) {
-      savedAIHeading = aiHeading?.textContent || '';
-      savedAILabel = aiPanel.getAttribute('aria-label');
-    }
-    if (aiHeading) aiHeading.textContent = '深时静态 AI 讲解';
-    aiPanel.setAttribute('aria-label', '深时静态 AI 讲解（非实时回答）');
-    show(aiPanel);
-    aiBody.innerHTML = '';
-    aiBody.appendChild(el('div', { class: 'ai-badge', text: '静态 AI 生成讲解 · 依据公开科研资料预先撰写（未接入实时模型）' }));
-    aiBody.appendChild(el('div', { class: 'ai-dates', text: `${p.name} ${p.en} · ${maText(p)}` }));
-    for (const para of p.narration) aiBody.appendChild(el('p', { class: 'ai-text', text: para }));
-    aiBody.appendChild(el('p', { class: 'ai-disclaimer', text: '本讲解由 AI 依据公开古生物学与古地理学资料撰写，年代为国际地层委员会通用约值，供教学参考，不作为测绘或事实依据。' }));
+    return app.aiCommentary?.({ paleo: p });
   };
 
-  /* ---------- 外部跳转入口（导览向导用） ---------- */
+  /* ---------- 外部跳转入口（导览向导/笔记恢复用）：介绍同样内嵌侧栏 ---------- */
   app.gotoPeriod = function (id) {
     if (!PERIODS.some(p => p.id === id)) return;
-    if (!active) app.enterDeepTime(id);
-    else selectPeriod(id);
+    if (!active) app.enterDeepTime(id, null, 'panel-deeptime');
+    else selectPeriod(id, { inlineFrom: 'panel-deeptime' });
   };
   app.gotoLifeEvent = function (id) {
     const event = LIFE_EVENTS.find(ev => ev.id === id);
     if (!event) return;
-    if (!active) app.enterDeepTime(event.period, event.id);
-    else selectPeriod(event.period, { eventId: id });
+    if (!active) app.enterDeepTime(event.period, event.id, 'panel-life');
+    else selectPeriod(event.period, { eventId: id, inlineFrom: 'panel-life' });
   };
   app.deepGlobe = function () {
     if (!active) return false;
@@ -726,16 +789,36 @@ export function initDeepTime(app) {
     refitTimer = null;
     layoutObserver?.disconnect();
     document.body.style.removeProperty('--deep-bar-height');
-    document.body.style.removeProperty('--deep-card-height');
   }
 
   function layoutDeep() {
     if (!active || document.hidden) return;
     const barRect = bar.getBoundingClientRect();
-    const cardRect = card.getBoundingClientRect();
     document.body.style.setProperty('--deep-bar-height', `${barRect.height}px`);
-    const cardHeight = card.classList.contains('hidden') ? 0 : cardRect.height;
-    document.body.style.setProperty('--deep-card-height', `${cardHeight}px`);
+  }
+
+  // 入场把工具栏旋成横条贴顶固定（锁定不可拖/不收起），不随侧栏收展移动；退出还原现代布局
+  function redockTools() {
+    if (!active || !toolsAuto) return;
+    const tl = document.querySelector('.tools');
+    tl.classList.add('horizontal');
+    toolsDock.lock(true);
+    // 窄屏顶栏按钮占左上，横条让到其右侧避免重叠
+    let center = innerWidth / 2;
+    const mb = document.getElementById('btn-deeptime');
+    if (mb) {
+      const minLeft = mb.getBoundingClientRect().right + 12;
+      const w = tl.getBoundingClientRect().width;
+      if (center - w / 2 < minLeft) center = minLeft + w / 2;
+    }
+    toolsDock.place('top', center);
+    scheduleRefit(320);
+  }
+  function syncToolsDock() {
+    if (!active || toolsAuto) return;
+    savedTools = toolsDock.save();
+    toolsAuto = true;
+    redockTools();
   }
 
   let layoutRaf = null;
@@ -744,10 +827,10 @@ export function initDeepTime(app) {
     if (!active || document.hidden || layoutRaf !== null) return;
     layoutRaf = requestAnimationFrame(() => { layoutRaf = null; layoutDeep(); });
   }
-  window.addEventListener('resize', scheduleLayout);
+  window.addEventListener('resize', () => { scheduleLayout(); redockTools(); });
 
   /* ---------- 模式切换 ---------- */
-  app.enterDeepTime = function (id = PERIODS[0].id, eventId = null) {
+  app.enterDeepTime = function (id = PERIODS[0].id, eventId = null, inlinePanel = null) {
     if (active) return;
     if (app.state.mode === 'compare') app.exitCompare();
     if (app.state.follow) app.exitFollow();
@@ -756,10 +839,7 @@ export function initDeepTime(app) {
     app.clearRouteState?.();
     app.clearContext();
     app.setMeasure(false);
-    // 深时卡片每次进入都用全新布局，清掉现代模式遗留的移动/拉伸状态
-    card.classList.remove('moved', 'collapsed', 'folded');
-    card.style.width = card.style.height = card.style.maxHeight = '';
-    card.style.left = card.style.top = card.style.bottom = '';
+    resetInline();
     active = true;
     app.state.mode = 'deeptime';
     document.body.classList.add('deeptime');
@@ -773,6 +853,7 @@ export function initDeepTime(app) {
     document.getElementById('tool-measure').disabled = true;
     document.getElementById('tool-heatmap').disabled = true;
     app.timeline.hide();
+    setDeepCollapsed(false);
 
     const map = app.map;
     savedMaxZoom = map.getMaxZoom();
@@ -783,14 +864,14 @@ export function initDeepTime(app) {
     for (const slot of ['a', 'b']) map.setLayoutProperty('paleo-' + slot, 'visibility', 'visible');
     show(bar);
     layoutObserver?.observe(bar);
-    layoutObserver?.observe(card);
+    syncToolsDock();
 
     curSlot = null;
     displayedPeriod = null;
     rotWanted = true;
-    selectPeriod(PERIODS.some(p => p.id === id) ? id : PERIODS[0].id, { instant: true, eventId });
+    selectPeriod(PERIODS.some(p => p.id === id) ? id : PERIODS[0].id, { instant: true, eventId, inlineFrom: inlinePanel });
     app.deepGlobe();
-    toast('深时模式：古地理图为科学复原示意，点击底部纪元板块切换时代');
+    toast('深时模式：古地理图为科学复原示意；在左侧「地球演化 / 生物变迁」目录点击小板块查看介绍');
   };
 
   app.exitDeepTime = function () {
@@ -809,18 +890,15 @@ export function initDeepTime(app) {
     modeBtn.classList.remove('active');
     modeBtn.setAttribute('aria-pressed', 'false');
     hide(bar);
-    hide(card);
+    resetInline();
     hide(aiPanel);
-    if (savedAIHeading !== null) {
-      if (aiHeading?.textContent === '深时静态 AI 讲解') aiHeading.textContent = savedAIHeading;
-      if (savedAILabel === null) aiPanel.removeAttribute('aria-label');
-      else aiPanel.setAttribute('aria-label', savedAILabel);
-      savedAIHeading = savedAILabel = null;
-    }
-    card.removeAttribute('aria-busy');
     clearDeepLayout();
-    card.classList.remove('moved', 'collapsed', 'folded');
-    card.style.width = card.style.height = card.style.left = card.style.top = '';
+    if (toolsAuto) {
+      toolsDock.restore(savedTools);
+      toolsDock.lock(false);
+      savedTools = null;
+      toolsAuto = false;
+    }
 
     const map = app.map;
     setOpacity('paleo-a', 0, 0);

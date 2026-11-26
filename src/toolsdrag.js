@@ -32,6 +32,7 @@ function initDockDrag(target, opts) {
   let mode = 'anchor';
   let dock = null;
   let drag = null;
+  let locked = false;
   let snapTimer = null;
   let size = { w: 0, h: 0 };
 
@@ -95,7 +96,52 @@ function initDockDrag(target, opts) {
     floatAt(x, y);
   }
 
+  // 程序化贴边（深时入场自动让位）：inset 为与边缘的缝隙，center 为另一轴的中心
+  function placeEdge(edge, center, inset = SNAP_GAP) {
+    if (mode === 'dock') expand();
+    enterFloat();
+    const r = rect();
+    size = { w: r.width, h: r.height };
+    if (edge === 'top' || edge === 'bottom') {
+      const lo = 8;
+      const x = clamp(center - size.w / 2, lo, Math.max(lo, vw() - size.w - lo));
+      snapTo(x, edge === 'top' ? inset : vh() - size.h - inset);
+      return;
+    }
+    const lo = topbarBottom() + 8;
+    const y = clamp(center - size.h / 2, lo, Math.max(lo, vh() - size.h - 8));
+    snapTo(edge === 'left' ? inset : vw() - size.w - inset, y);
+  }
+  function snapshot() {
+    return {
+      mode, dock: dock && { ...dock }, cls: target.className,
+      style: Object.fromEntries(['left', 'top', 'right', 'bottom', 'transform'].map(p => [p, target.style[p]]))
+    };
+  }
+  function restore(s) {
+    drag = null; mode = s.mode; dock = s.dock;
+    clearTimeout(snapTimer);
+    target.className = s.cls;
+    Object.assign(target.style, s.style);
+    document.body.classList.remove(opts.bodyClass);
+    refreshTab();
+    if (mode === 'dock') placeTab();
+  }
+
+  function setLocked(v) {
+    locked = v;
+    target.classList.toggle('locked', v);
+    target.title = v ? '演化模式：工具栏固定顶部' : (opts.gripTitle || '按住空白处拖动') + keyboardHint;
+    if (v) {
+      drag = null;
+      document.body.classList.remove(opts.bodyClass);
+      target.classList.remove('edge-hint');
+    }
+    refreshTab();
+  }
+
   function resetLayout() {
+    if (locked) return;
     drag = dock = null; mode = 'anchor';
     clearTimeout(snapTimer);
     document.body.classList.remove(opts.bodyClass);
@@ -105,6 +151,7 @@ function initDockDrag(target, opts) {
   }
   if (reset) reset.addEventListener('click', resetLayout);
   function keyboardMove(e) {
+    if (locked) return;
     if (e.target !== target && e.target !== tab) return;
     if (e.key === 'Home') { e.preventDefault(); e.stopPropagation(); resetLayout(); (reset || target).focus?.(); return; }
     const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -121,6 +168,7 @@ function initDockDrag(target, opts) {
 
   // 空白区域按下即拖：排除按钮/链接/输入与正文，保留点击与文字选中
   target.addEventListener('pointerdown', e => {
+    if (locked) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.target.closest(exclude)) return;
     if (target.classList.contains('docked')) return;
@@ -169,14 +217,24 @@ function initDockDrag(target, opts) {
   });
   target.setAttribute('tabindex', '0');
   target.title = (opts.gripTitle || '按住空白处拖动') + keyboardHint;
+  return { placeEdge, snapshot, restore, setLocked };
 }
 
+let toolsCtl = null;
 export function initToolsDrag() {
-  initDockDrag(document.querySelector('.tools'), {
+  toolsCtl = initDockDrag(document.querySelector('.tools'), {
     gripClass: 'tool-grip', tabClass: 'tools-tab', bodyClass: 'tools-dragging',
     gripTitle: '拖动工具栏（近边自动吸附，贴边收起）'
   });
 }
+
+// 深时模式入场/退场时自动贴边与还原现代布局
+export const toolsDock = {
+  place: (edge, center, inset) => toolsCtl?.placeEdge(edge, center, inset),
+  save: () => toolsCtl?.snapshot() || null,
+  restore: s => { if (s) toolsCtl?.restore(s); },
+  lock: v => toolsCtl?.setLocked(v)
+};
 
 // 对比时间条固定于底部居中，不再拖动（方便随时查看当前对比的两期）
 export function initCompareDrag() {}

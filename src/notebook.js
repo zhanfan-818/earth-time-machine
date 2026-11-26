@@ -260,8 +260,8 @@ function rangeText(s) {
   return `${scope}${context}；中心 ${s.view.center.map(n => n.toFixed(4)).join(', ')}，缩放 ${s.view.zoom.toFixed(2)}，俯仰 ${s.view.pitch.toFixed(1)}°，方位 ${s.view.bearing.toFixed(1)}°`;
 }
 function collectProvenance(snapshot) {
-  // Deep time currently shares context-card. Also accept a separately mounted deep-card, if supplied.
-  const cards = snapshot.mode === 'deeptime' ? ['deep-card', 'context-card'] : ['context-card'];
+  // 深时介绍内嵌在侧栏面板；现代模式仍读浮动讲解卡
+  const cards = snapshot.mode === 'deeptime' ? ['deeptime-detail', 'life-detail'] : ['context-card'];
   const card = cards.map(id => document.getElementById(id)).find(n => n && !n.classList.contains('hidden'));
   const sources = [], seen = new Set();
   card?.querySelectorAll('a[href]').forEach(a => {
@@ -485,7 +485,7 @@ export function initNotebook(app) {
     card.appendChild(button('记录这次观察', 'notebook-card-record', begin));
   }
   const observers = [];
-  for (const id of ['context-card', 'deep-card']) {
+  for (const id of ['context-card', 'deeptime-detail', 'life-detail']) {
     const card = document.getElementById(id);
     if (!card) continue;
     addCardAction(card);

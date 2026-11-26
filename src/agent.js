@@ -1,5 +1,6 @@
 import { el, show, hide, debounce } from './ui.js';
 import { PERIODS } from './deeptime-data.js';
+import { geocodePlace } from './search.js';
 
 const AI_ENDPOINT = '/functions/v1/app';
 const LOGO = './qwen-logo.png';
@@ -25,7 +26,10 @@ const ROUTE_ALIASES = {
 const KNOWLEDGE_RE = /知识点|课程|考点/;
 const COMMENTARY_RE = /解说|讲解|讲讲|讲一讲|介绍|说说/;
 const QUESTION_RE = /[？?]|为什么|为何|如何|怎么|什么|多少|是否|哪里|哪些|能否|吗/;
-const NAV_RE = /带我(?:去|看|回)|我想(?:去|看)|想去|前往|回到|打开|切换到|^(?:去|看|看看)/;
+const NAV_RE = /带我(?:去|看|回)|我想(?:去|看)|想去|前往|回到|打开|切换到|导航(?:到|去)|跳转到|定位到|飞到|^(?:去|看|看看)/;
+const NAV_LEAD_RE = /^(?:请|麻烦|帮我|给我)?(?:带我去看|带我看|带我去|带我回|我想去看|我想去|我想看|想去看看|想去|想看|前往|导航到|导航去|跳转到|跳到|定位到|飞到|回到|打开|切换到|去看看|去看|看看|去|看)(?:一下|到|去|往)?/;
+const NAV_TAIL_RE = /(?:的)?(?:变迁|变化|今昔对比|对比|影像|卫星影像|卫星图|地图|样子|现状|发展)?(?:吧|呀|啊|呢|看看|看一下|一下)?[。！!，,、\s]*$/;
+const NOT_PLACE_RE = /恐龙|三叶虫|菊石|化石|冰期|冰盖|大灭绝|演化|板块|泛大陆|盘古|古生物|深时|寒武|奥陶|志留|泥盆|石炭|二叠|三叠|侏罗|白垩|古近|新近|第四纪|冥古|太古|元古|显生|(?:纪|世|宙)$/;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const vw = () => window.innerWidth, vh = () => window.innerHeight;
@@ -85,6 +89,7 @@ export function initAgent(app) {
     if (activeTurn === turn) { activeTurn = null; setBusy(false); }
   }
   function cancelChat() {
+    app.stopVoice?.();
     if (!activeTurn) return;
     activeTurn.cancelled = true;
     activeTurn.controller.abort();
@@ -330,7 +335,7 @@ export function initAgent(app) {
     for (const m of history.slice(-MAX_BUBBLES)) addBubble(m.role === 'user' ? 'user' : 'agent', m.content, m.badge);
   }
 
-  function openStack() {
+  function openStack(focus = true) {
     if (panelOpen) { hide(panel); panelOpen = false; }
     clearTimeout(nudgeTimer);
     cancelFade();
@@ -343,7 +348,7 @@ export function initAgent(app) {
     ensureWelcome();
     placeStack();
     rollFromBall(stack);
-    quickInput.focus();
+    if (focus) quickInput.focus();
     armFade();
   }
   function closeStack() {
@@ -453,6 +458,27 @@ export function initAgent(app) {
     record('assistant', '你好，我是千问时光向导。告诉我你想去哪：比如「深圳的变迁」「侏罗纪」「郑和下西洋」，也可以随便聊聊。', '内置向导');
   }
 
+  // 仅开场进入任一模式时自动自我介绍一次（气泡+语音+摆球吸引注意）；演化/现代互切不重复
+  let autoIntro = false, agentTouched = false;
+  for (const n of [ball, stack, panel]) n.addEventListener('pointerdown', () => { agentTouched = true; }, { passive: true });
+  // 自动介绍的气泡不挡内容卡：卡片一出现就让位（语音继续），用户碰过球/气泡后不再自动让位
+  const contextCard = document.getElementById('context-card');
+  new MutationObserver(() => {
+    if (autoIntro && !agentTouched && !contextCard.classList.contains('hidden')) {
+      autoIntro = false;
+      cancelFade();
+      hide(stack); hide(quickForm);
+      stackOpen = false;
+      ball.setAttribute('aria-expanded', 'false');
+    }
+  }).observe(contextCard, { attributes: true, attributeFilter: ['class'] });
+  app.agentIntroduce = function () {
+    if (welcomed) return;
+    autoIntro = true;
+    openStack(false);
+    wiggle();
+  };
+
   /* ---------- 双视图消息记录 ---------- */
   function addMsg(role, text, badge, animate) {
     const node = el('div', { class: 'agent-msg ' + role });
@@ -482,6 +508,7 @@ export function initAgent(app) {
       conversationStart = Math.max(0, conversationStart - removed);
     }
     addMsg(role, text, badge, role === 'assistant');
+    if (role === 'assistant') app.speak?.(text);
     if (!stack.classList.contains('hidden')) {
       cancelFade();
       clearNudge();
@@ -692,6 +719,20 @@ export function initAgent(app) {
     const name = text.toLowerCase().replace(/[。！!\s]+$/g, '').replace(/(?:的)?(?:变迁|变化)$/, '');
     return [entry?.name, ...(aliases || [])].some(alias => alias?.toLowerCase() === name) ? nav : null;
   }
+  // 模型对目录外中小城市常只闲聊反问、不给 action；导航意图明确时前端自己抽地名兜底
+  function geoIntent(text) {
+    if (QUESTION_RE.test(text) || KNOWLEDGE_RE.test(text) || COMMENTARY_RE.test(text)) return null;
+    if (!NAV_RE.test(text) || localMatch(text)) return null;
+    let name = text.trim();
+    for (let i = 0; i < 3; i++) {
+      const next = name.replace(NAV_LEAD_RE, '').replace(NAV_TAIL_RE, '').trim();
+      if (next === name) break;
+      name = next;
+    }
+    name = name.replace(/^[去到往看]\s*/, '').trim();
+    if (name.length < 2 || name.length > 20 || NOT_PLACE_RE.test(name)) return null;
+    return { type: 'geo', id: name };
+  }
   function validateAction(a) {
     if (!a || typeof a !== 'object') return null;
     if (a.type === 'theater' && app.theaters.some(t => t.id === a.id)) return a;
@@ -701,9 +742,13 @@ export function initAgent(app) {
       const g = app.gazetteer.find(x => x.name === a.id || x.name === a.name);
       if (g) return { type: 'place', id: g.name };
     }
+    if (a.type === 'geo' && typeof a.id === 'string') {
+      const id = a.id.trim();
+      if (id && id.length <= 40) return { type: 'geo', id };
+    }
     return null;
   }
-  function execAction(a) {
+  async function execAction(a) {
     if (!a) return;
     if (a.type === 'theater') app.showTheater(a.id);
     else if (a.type === 'period') app.gotoPeriod(a.id);
@@ -711,6 +756,17 @@ export function initAgent(app) {
     else if (a.type === 'place') {
       const g = app.gazetteer.find(x => x.name === a.id);
       if (g) app.gotoPlace({ name: g.name, coords: g.coords });
+    } else if (a.type === 'geo') {
+      // 先查内置区划索引（国内城市离线可达），未命中再走与顶部搜索相同的 Photon 地理编码
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      try {
+        const hit = await geocodePlace(a.id, controller.signal);
+        if (hit) app.gotoPlace({ name: hit.name || a.id, coords: hit.coords });
+        else record('assistant', `没找到「${a.id}」的坐标，换个名称或检查网络后再试；也可以直接用顶部搜索框。`, '本地向导');
+      } catch {
+        record('assistant', `地理编码服务暂不可用，「${a.id}」未能跳转；检查网络后可重试，或直接用顶部搜索框。`, '本地向导');
+      } finally { clearTimeout(timer); }
     }
   }
   function navReply(a) {
@@ -744,13 +800,14 @@ export function initAgent(app) {
       const p = currentPeriod();
       if (!p) return null;
       app.deepCommentary(p);
-      return { reply: `已打开「${p.name}」的本地参考讲解（非实时模型）。`, action: null, badge: '内置向导' };
+      return { reply: `已打开「${p.name}」的 AI 解说面板，判读当前深时复原屏幕；服务状态见面板。`, action: null, badge: '内置向导' };
     }
     if (app.state.mode === 'compare') {
       app.aiCommentary();
       return { reply: '已打开 AI 解说面板；仅请求地图中心一块瓦片的两期影像判读，服务状态见面板。', action: null, badge: '内置向导' };
     }
-    return null;
+    app.aiCommentary();
+    return { reply: '已打开 AI 解说面板；仅请求当前屏幕的一张截图判读，服务状态见面板。', action: null, badge: '内置向导' };
   }
   async function modelTurn(signal, text) {
     try {
@@ -772,7 +829,7 @@ export function initAgent(app) {
   }
   function localTurn() {
     return {
-      reply: 'AI 暂不可用，当前为本地向导。可查看内置课程卡片，或说「带我去深圳」「侏罗纪」「郑和下西洋」。检查连接后可重新发送问题；不会自动上传影像。',
+      reply: 'AI 暂不可用，当前为本地向导。可查看内置课程卡片，或说「带我去深圳」「带我去丽江」「侏罗纪」「郑和下西洋」。检查连接后可重新发送问题；不会自动上传影像。',
       action: null, badge: '本地向导',
     };
   }
@@ -784,6 +841,7 @@ export function initAgent(app) {
   async function handleUser(text) {
     text = (text || '').trim().slice(0, 120);
     if (!text || busy) return;
+    app.stopVoice?.();
     const turn = { controller: new AbortController(), scene: sceneKey(), cancelled: false };
     activeTurn = turn;
     try {
@@ -803,9 +861,13 @@ export function initAgent(app) {
       if (!out) out = await modelTurn(turn.controller.signal, text);
       if (turn.cancelled || activeTurn !== turn || turn.scene !== sceneKey()) return;
       if (!out) out = localTurn();
+      if (!out.action) {
+        const geo = geoIntent(text);
+        if (geo) out = { reply: navReply(geo), action: geo, badge: '本地向导' };
+      }
       record('assistant', out.reply, out.badge);
       executingAction = true;
-      try { execAction(out.action); } finally { executingAction = false; }
+      try { await execAction(out.action); } finally { executingAction = false; }
       renderChips();
     } catch {
       if (!turn.cancelled && activeTurn === turn) record('assistant', '本次操作未完成，请重试；也可从侧栏打开本地内容。', '本地向导');
@@ -861,13 +923,6 @@ export function initAgent(app) {
     greeted = true;
     showNudge(greetingBubble());
   }, 1500);
-
-  const syncOverlay = () => {
-    document.body.classList.toggle('agent-overlay', panelOpen || !stack.classList.contains('hidden'));
-  };
-  new MutationObserver(syncOverlay).observe(stack, { attributes: true, attributeFilter: ['class'] });
-  new MutationObserver(syncOverlay).observe(panel, { attributes: true, attributeFilter: ['class'] });
-  syncOverlay();
 
   app.agent = {
     timings,

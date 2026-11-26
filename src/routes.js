@@ -114,7 +114,7 @@ export function initRoutes(app) {
       el('span', { class: 'route-glyph', style: `color:${r.color}`, title: marker.label, html: marker.glyph }),
       el('span', { class: 'route-meta' }, [
         el('span', { class: 'route-name' }, [r.name, r.flagship ? el('span', { class: 'route-flag', text: '旗舰' }) : null]),
-        el('span', { class: 'route-grade', text: r.grade === 'full' ? '完整级 · 全程对比' : '轻量级 · 球面航行+港口对比' })
+        el('span', { class: 'route-grade', text: r.grade === 'full' ? '完整级 · 逐站今昔对比' : '轻量级 · 球面航行+港口对比' })
       ]),
       el('span', { class: 'route-count', text: `${r.stops.length} 站` })
     ]);
@@ -302,7 +302,7 @@ export function initRoutes(app) {
     card.appendChild(cardHead('传奇航线 · 复原示意', r.name, `${r.nameEn} · ${r.period}`));
     card.appendChild(el('p', { class: 'card-narration', text: r.summary }));
     card.append(...learningNodes(r.learning));
-    card.appendChild(el('div', { class: 'route-badge', style: `border-color:${r.color};color:${r.color}`, text: r.grade === 'full' ? '完整级 · 停靠点全程今昔对比' : '轻量级 · 球面航行 + 主要港口对比' }));
+    card.appendChild(el('div', { class: 'route-badge', style: `border-color:${r.color};color:${r.color}`, text: r.grade === 'full' ? '完整级 · 停靠点今昔对比（手动开启）' : '轻量级 · 球面航行 + 主要港口对比（手动开启）' }));
     card.appendChild(el('button', { class: 'btn btn-primary btn-block', text: `跟随${markerFor(r.id).label}出发`, onclick: () => app.startFollow(r.id) }));
     const stops = el('div', { class: 'route-stop-list' });
     r.stops.forEach((s, i) => {
@@ -329,7 +329,6 @@ export function initRoutes(app) {
     if (app.state.mode === 'deeptime') app.exitDeepTime();
     stopAuto();
     dropPendingKick();
-    app.exitCompare();
     app.clearContext();
     app.setMeasure?.(false);
     app.state.detailParent = detailParent;
@@ -367,14 +366,16 @@ export function initRoutes(app) {
     const s = r.stops[f.idx];
     progress.textContent = `${r.name} · 第 ${f.idx + 1}/${r.stops.length} ${r.baseId ? '段' : '站'}`;
 
-    if (s.compare) {
+    // 进入停靠点绝不自动切入对比：仅当用户已手动开启对比且该站有对比数据时保持对比
+    const keepCompare = s.compare && app.state.mode === 'compare';
+    if (keepCompare) {
       const earlyIdx = 0, lateIdx = app.releases.length - 1;
       app.enterCompare({ earlyIdx, lateIdx, center: s.coords, zoom: s.zoom });
     } else {
       app.exitCompare();
       flyTo(app.map, { coords: s.coords, zoom: s.zoom, offset: subjectOffset() }, PLAIN_FLIGHT_MS);
     }
-    travelTo(f.idx, s.compare ? COMPARE_FLIGHT_MS : PLAIN_FLIGHT_MS);
+    travelTo(f.idx, keepCompare ? COMPARE_FLIGHT_MS : PLAIN_FLIGHT_MS);
     renderStopCard(r, f.idx);
     show(card);
 
@@ -408,10 +409,20 @@ export function initRoutes(app) {
     card.appendChild(el('p', { class: 'card-narration', text: s.story }));
     card.append(...learningNodes(r.learning), ...learningNodes(s.learning));
     const actions = [];
+    if (s.compare) actions.push(el('button', {
+      class: 'btn',
+      text: app.state.mode === 'compare' ? '退出对比' : '今昔对比',
+      'aria-pressed': String(app.state.mode === 'compare'),
+      onclick: () => {
+        if (app.state.mode === 'compare') app.exitCompare();
+        else app.enterCompare({ earlyIdx: 0, lateIdx: app.releases.length - 1, center: s.coords, zoom: s.zoom });
+        renderStopCard(r, idx);
+      }
+    }));
     if (s.compare) actions.push(el('button', { class: 'btn', text: 'AI 解说', onclick: () => app.aiCommentary() }));
     if (isDetail && !isLast) actions.push(el('button', { class: 'btn', text: '返回主航线', onclick: () => app.exitFollow() }));
     if (actions.length) card.appendChild(el('div', { class: 'card-actions' }, actions));
-    card.appendChild(el('div', { class: 'card-note', text: (s.compare ? '已同步该地最早 vs 最新现代影像版本，拖动滑杆查看变化。' : '本站以单期现代底图定位，历史轨迹为复原示意。') + '叙事年代不代表影像年代；版本日期为发布日期，不是拍摄日期。' }));
+    card.appendChild(el('div', { class: 'card-note', text: (s.compare ? '手动开启今昔对比后，同步该地最早 vs 最新现代影像版本，拖动滑杆查看变化。' : '本站以单期现代底图定位，历史轨迹为复原示意。') + '叙事年代不代表影像年代；版本日期为发布日期，不是拍摄日期。' }));
     // 精彩停靠点：再放大一步，展开成分段细读
     if (s.chapters && s.chapters.length) {
       card.appendChild(el('button', {
@@ -424,6 +435,12 @@ export function initRoutes(app) {
       ? el('button', { class: 'btn btn-primary btn-block', text: isDetail ? '返回主航线' : '结束航行', onclick: () => app.exitFollow() })
       : el('button', { class: 'btn btn-primary btn-block', text: `前往下一${unit}：${r.stops[idx + 1].name}`, onclick: () => next() }));
   }
+
+  // 顶栏/快捷键等外部入口切换对比时，同步停靠卡上的对比开关文案
+  app.refreshStopCard = function () {
+    const f = app.state.follow;
+    if (f) renderStopCard(routeById(f.routeId), f.idx);
+  };
 
   // 返回是否确实前进了一站（段）
   function next({ keepAuto = false } = {}) {
@@ -455,7 +472,9 @@ export function initRoutes(app) {
     hide(controls);
     dropPendingKick();
     app.cancelPrefetch();
-    app.exitCompare();
+    // 返回父站时保留用户手动开启的对比；彻底退出航行才回到单图
+    const parentStop = parent && routeById(parent.routeId)?.stops[parent.idx];
+    if (!(parentStop?.compare && app.state.mode === 'compare')) app.exitCompare();
     app.clearContext();
     clearRouteLayers();
     // 细读子航线：原路返回父站，而不是直接退出到全球视图

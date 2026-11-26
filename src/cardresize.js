@@ -28,6 +28,7 @@ export function initCardResize() {
 
   let restoreSize = null;
   let tabY = 0;
+  let foldedBottom = '';
 
   function fitCard() {
     if (card.classList.contains('hidden') || card.classList.contains('collapsed')) return;
@@ -57,21 +58,41 @@ export function initCardResize() {
     tab.classList.toggle('hidden', !(open && collapsed));
     if (open && collapsed) tab.style.top = `${clamp(tabY - 22, 8, window.innerHeight - 52)}px`;
     if (!visible) return;
-    const r = card.getBoundingClientRect();
+    applyChromeRect(card.getBoundingClientRect());
+    const folded = card.classList.contains('folded');
+    chrome.classList.toggle('folded', folded);
+    foldBtn.setAttribute('aria-expanded', String(!folded));
+    startTracking();
+  }
+  // 事件驱动（ResizeObserver 只报尺寸、不报位移）会漏掉入场动画、CSS 过渡与布局位移，
+  // 外框一旦停在旧盒子上就再也不回来；可见期间逐帧比对卡片盒子，只有变化才写回。
+  let chromeRectKey = '', tracking = false;
+  const rectKey = r => `${r.left}|${r.top}|${r.width}|${r.height}`;
+  function applyChromeRect(r) {
+    chromeRectKey = rectKey(r);
     chrome.style.left = `${r.left}px`;
     chrome.style.top = `${r.top}px`;
     chrome.style.width = `${r.width}px`;
     chrome.style.height = `${r.height}px`;
-    const folded = card.classList.contains('folded');
-    chrome.classList.toggle('folded', folded);
-    foldBtn.setAttribute('aria-expanded', String(!folded));
+  }
+  function trackChrome() {
+    if (chrome.classList.contains('hidden')) { tracking = false; return; }
+    const r = card.getBoundingClientRect();
+    if (rectKey(r) !== chromeRectKey) applyChromeRect(r);
+    requestAnimationFrame(trackChrome);
+  }
+  function startTracking() {
+    if (tracking) return;
+    tracking = true;
+    requestAnimationFrame(trackChrome);
   }
   new ResizeObserver(syncChrome).observe(card);
   new MutationObserver(muts => {
     // 只在替换内容或重新打开时展开，不把用户主动折叠的 class 变更撤销。
     if (muts.some(m => (m.type === 'childList' && m.addedNodes.length > 0)
       || (m.type === 'attributes' && (m.oldValue || '').split(/\s+/).includes('hidden') && !card.classList.contains('hidden')))) {
-      card.classList.remove('collapsed', 'folded');
+      card.classList.remove('collapsed');
+      setFolded(false);
       restoreSize = null;
     }
     fitCard(); syncChrome();
@@ -79,12 +100,16 @@ export function initCardResize() {
   window.addEventListener('resize', () => { fitCard(); syncChrome(); });
   syncChrome();
 
-  foldBtn.addEventListener('click', () => {
-    const folded = card.classList.toggle('folded');
+  // 手机非 moved 态缩放会留下 inline bottom，与折叠的顶锚冲突、把标题条拉回整列；折叠期间暂存
+  function setFolded(on) {
+    const folded = card.classList.toggle('folded', on);
     foldBtn.setAttribute('aria-expanded', String(!folded));
     foldBtn.title = folded ? '展开讲解栏' : '收起 / 展开讲解栏';
+    if (folded) { foldedBottom = card.style.bottom; card.style.bottom = ''; }
+    else if (foldedBottom) { card.style.bottom = foldedBottom; foldedBottom = ''; }
     syncChrome();
-  });
+  }
+  foldBtn.addEventListener('click', () => setFolded(!card.classList.contains('folded')));
 
   let drag = null;
   chrome.addEventListener('pointerdown', e => {
@@ -165,7 +190,7 @@ export function initCardResize() {
   // 按住空白处把讲解栏移到视口任意位置（完整夹在视口内），移动后不再占用右侧布局
   let move = null;
   function resetLayout() {
-    drag = move = restoreSize = null;
+    drag = move = restoreSize = foldedBottom = null;
     document.body.classList.remove('card-moving', 'card-resizing');
     card.classList.remove('moved', 'collapsed', 'folded');
     for (const prop of ['width', 'height', 'maxHeight', 'left', 'top', 'bottom']) card.style[prop] = '';

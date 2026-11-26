@@ -67,12 +67,18 @@
         <div id="route-list"></div>
       </div>
       <div id="panel-deeptime" class="sidebar-panel hidden" role="region" aria-label="地球演化">
-        <p class="panel-hint">从 46 亿年前的岩浆海到人类文明：点击纪元，看大陆漂移、生物变迁与关键事件。古地理图为科学复原示意。</p>
-        <div id="deeptime-list"></div>
+        <div id="deeptime-list-view">
+          <p class="panel-hint">从 46 亿年前的岩浆海到人类文明：点击纪元，看大陆漂移、生物变迁与关键事件。古地理图为科学复原示意。</p>
+          <div id="deeptime-list"></div>
+        </div>
+        <div id="deeptime-detail" class="deep-detail hidden" role="region" aria-label="时期介绍"></div>
       </div>
       <div id="panel-life" class="sidebar-panel hidden" role="region" aria-label="生物变迁">
-        <p class="panel-hint">从最早的生命到智人：20 个生物演化重大事件。点击事件跳转到对应时期，看当时的海陆与生态。年代为通用约值。</p>
-        <div id="life-list"></div>
+        <div id="life-list-view">
+          <p class="panel-hint">从最早的生命到智人：20 个生物演化重大事件。点击事件跳转到对应时期，看当时的海陆与生态。年代为通用约值。</p>
+          <div id="life-list"></div>
+        </div>
+        <div id="life-detail" class="deep-detail hidden" role="region" aria-label="生命事件介绍"></div>
       </div>
       <div id="panel-notebook" class="sidebar-panel hidden" role="region" aria-label="本地观测笔记"></div>
       <div id="panel-about" class="sidebar-panel hidden" role="region" aria-label="关于地球时光机">
@@ -118,10 +124,11 @@
 
     <div id="deeptime-bar" class="deeptime-bar hidden" role="group" aria-label="地球演化时间轴">
       <div class="deep-controls">
-        <button id="deep-play" class="timeline-play" title="播放大陆漂移与时间变迁" aria-label="播放大陆漂移与时间变迁">&#9654;</button>
+        <button id="deep-play" class="timeline-play" title="播放大陆漂移与时间变迁" aria-label="播放大陆漂移与时间变迁">&#9632;</button>
         <button id="deep-prev" class="btn" title="上一个纪元" aria-label="上一个纪元">&#9664;</button>
-        <button id="deep-next" class="btn" title="下一个纪元" aria-label="下一个纪元">&#9654;&#9654;</button>
+        <button id="deep-next" class="btn" title="下一个纪元" aria-label="下一个纪元">&#9654;</button>
         <div class="deep-readout"><span id="deep-name"></span><span id="deep-ma" class="deep-ma"></span></div>
+        <button id="deep-collapse" class="btn" title="收起时间轴，把画面还给地球" aria-label="收起演化时间轴" aria-expanded="true" aria-controls="deep-strip"><span class="deep-collapse-glyph" aria-hidden="true">&#9662;</span><span class="deep-collapse-text">收起</span></button>
         <button id="deep-exit" class="btn btn-exit" title="退出深时模式" aria-label="退出深时模式">&#10005; 退出深时</button>
       </div>
       <div id="deep-strip" class="deep-strip"></div>

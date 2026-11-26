@@ -67,6 +67,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
+/* 手机横屏统一布局视口后，浏览器若没有把画面铺满物理屏（个别机型会留边），留白处补成纯黑而不是星野 */
+body.stage-letterbox { background: #000; }
+body.stage-letterbox::before { display: none; }
+
 button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
 svg { display: block; }
 .hidden { display: none !important; }
@@ -469,7 +473,7 @@ body.card-resizing { user-select: none; }
 }
 .sidebar.collapsed ~ .timeline-bar { left: calc(var(--edge) + 40px + 12px); }
 .timeline-bar { transition: opacity var(--t), left var(--t) var(--ease-out), right var(--t) var(--ease-out); }
-.context-card:not(.hidden):not(.collapsed):not(.moved) ~ .timeline-bar { right: calc(var(--edge) + var(--card-w) + 12px); }
+.context-card:not(.hidden):not(.collapsed):not(.folded):not(.moved) ~ .timeline-bar { right: calc(var(--edge) + var(--card-w) + 12px); }
 .timeline-play {
   width: 38px; height: 38px; border-radius: 2px;
   border: 1px solid var(--border-strong); background: none; color: var(--text);
@@ -530,8 +534,8 @@ body.card-resizing { user-select: none; }
   transition: right var(--t) var(--ease-out), opacity var(--t);
 }
 .tools:focus-visible { outline: 2px solid var(--late); outline-offset: 2px; }
-/* 卡片展开时，工具栏让位到卡片左侧，避免遮挡 */
-.context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools { right: calc(var(--edge) + var(--card-w) + 12px); bottom: 116px; }
+/* 卡片展开时，工具栏让位到卡片左侧，避免遮挡；折叠成标题条后卡片不再占据这块空间 */
+.context-card:not(.hidden):not(.collapsed):not(.moved):not(.folded) ~ .tools { right: calc(var(--edge) + var(--card-w) + 12px); bottom: 116px; }
 .tool {
   width: 40px; height: 40px;
   border: none; border-bottom: 1px solid var(--border); background: none;
@@ -554,6 +558,15 @@ body.card-resizing { user-select: none; }
 }
 .tool-grip svg { width: 14px; height: 14px; }
 .tool-grip:hover { color: var(--text); background: rgba(236, 231, 220, 0.09); }
+/* 深时：工具栏旋 90° 成横条固定顶部 */
+.tools.horizontal { flex-direction: row; }
+.tools.horizontal .tool { border-bottom: none; border-right: 1px solid var(--border); }
+.tools.horizontal .tool:last-child { border-right: none; }
+.tools.horizontal .tool-grip { width: 20px; height: 40px; border-bottom: none; border-right: 1px solid var(--border); }
+.tools.locked { cursor: default; }
+.tools.locked .panel-reset { display: none; }
+/* 隐藏的复位按钮仍占 last-child，故横条末位按钮去边框用倒数第二 */
+.tools.locked .tool:nth-last-child(2) { border-right: none; }
 .panel-reset { cursor: pointer; }
 body.tools-dragging { user-select: none; }
 body.tools-dragging .tools { cursor: grabbing; }
@@ -578,7 +591,7 @@ body.tools-dragging .tools { cursor: grabbing; }
 .tools-tab[data-edge="right"] svg, .compare-tab[data-edge="right"] svg { transform: rotate(180deg); }
 .tools-tab[data-edge="bottom"] svg, .compare-tab[data-edge="bottom"] svg { transform: rotate(270deg); }
 @media (max-width: 860px) {
-  .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools .tool-grip { width: 20px; height: 40px; border-bottom: none; border-right: 1px solid var(--border); }
+  .context-card:not(.hidden):not(.collapsed):not(.folded):not(.moved) ~ .tools .tool-grip { width: 20px; height: 40px; border-bottom: none; border-right: 1px solid var(--border); }
 }
 
 /* ---------- AI 面板 ---------- */
@@ -762,7 +775,10 @@ button.deep-era-head { min-height: 28px; align-items: center; }
   cursor: pointer; margin-bottom: 0; padding: 3px 8px;
   border: 1px solid var(--border); border-radius: 3px;
   transition: background var(--t-fast), border-color var(--t-fast);
+  /* 单板块宙：按钮填满组内高度（底端与其他纪元小板块齐平），名称/跨度两行各自居中 */
+  flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
 }
+.deep-era:has(.deep-era-single) { display: flex; flex-direction: column; }
 .deep-era-head.deep-era-single:hover { border-color: var(--border-strong); background: rgba(236, 231, 220, 0.06); }
 .deep-era-head.deep-era-single.active { background: var(--era-color, var(--accent)); border-color: transparent; }
 .deep-era-head.deep-era-single.active .deep-era-name,
@@ -780,12 +796,23 @@ button.deep-era-head { min-height: 28px; align-items: center; }
 .deep-extinct { color: var(--danger); font-size: 8px; margin-left: 3px; vertical-align: 2px; }
 .deep-period.active .deep-extinct { color: #7a1f10; }
 .deep-note { font-size: 9.5px; color: var(--muted); line-height: 1.4; }
+.deep-collapse { display: inline-flex; align-items: center; gap: 5px; }
+.deep-collapse-glyph { font-size: 10px; line-height: 1; }
+/* 整条收起：内容全部让给地球，只留居中一条展开柄 */
+.deeptime-bar.deep-collapsed { padding-block: 4px; gap: 0; }
+.deeptime-bar.deep-collapsed > #deep-strip,
+.deeptime-bar.deep-collapsed > #deep-note { display: none; }
+.deeptime-bar.deep-collapsed > .deep-controls { display: flex; justify-content: center; }
+.deeptime-bar.deep-collapsed > .deep-controls > :not(#deep-collapse) { display: none; }
+.deeptime-bar.deep-collapsed .deep-collapse { min-width: 132px; justify-content: center; }
 
-/* 深时模式下卡片缩短，避开底部纪元时间轴；工具栏上移 */
+/* 深时模式下侧栏缩短，避开底部纪元时间轴；工具栏上移 */
 body.deeptime .sidebar { bottom: calc(56px + var(--deep-bar-height, 140px)); }
-body.deeptime .context-card { max-height: calc(100dvh - var(--deep-bar-height, 140px) - 178px); }
+/* 深时介绍只内嵌在侧栏目录面板：现代浮动讲解卡不进入深时画面 */
+body.deeptime .context-card { display: none; }
 body.deeptime .tools { bottom: calc(50px + var(--deep-bar-height, 140px)); }
-body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools { bottom: calc(50px + var(--deep-bar-height, 140px)); }
+/* 深时顶栏横条去掉「回到数字地球」：顶栏「地球演化」按钮已承担退出/切换职责 */
+body.deeptime #tool-globe { display: none; }
 
 .deep-gap { margin-top: 12px; }
 .deep-life { display: flex; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
@@ -796,6 +823,17 @@ body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools { 
 .deep-credit { font-size: 10px; color: var(--muted); margin-top: 4px; font-family: var(--font-mono); }
 .deep-event { border-left: 2px solid var(--accent); padding-left: 10px; margin: 10px 0; }
 .deep-event .anchor-title { font-size: 14px; }
+
+/* 深时侧栏内嵌介绍：点击目录小板块后讲解内容直接在面板内展示，浮动卡让位 */
+.deep-detail { padding: 0 16px 10px; }
+.deep-detail .card-head { cursor: default; }
+.deep-detail-back { width: 100%; margin-bottom: 12px; }
+.deep-detail .card-title { font-size: calc(20px * var(--site-type, 1)); }
+.deep-detail .card-tabs { gap: 12px; }
+.deep-detail .card-tab { letter-spacing: 0.02em; }
+.deep-detail .deep-life { flex-wrap: wrap; }
+.deep-detail .card-nav { flex-direction: column; gap: 6px; }
+.deep-detail .card-nav-btn:last-child { text-align: left; }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 860px) {
@@ -821,24 +859,27 @@ body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools { 
   .tick:not(:nth-child(4n + 1)) { font-size: 0; }
   .tools { bottom: 96px; }
   /* 卡片为底部抽屉时，工具横排悬浮于抽屉上方，互不遮挡 */
-  .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools {
+  .context-card:not(.hidden):not(.collapsed):not(.moved):not(.folded) ~ .tools {
     flex-direction: row; left: auto; right: 16px;
     bottom: calc(106px + 44vh);
   }
-  .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools .tool { border-bottom: none; border-right: 1px solid var(--border); }
-  .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools .tool:last-child { border-right: none; }
+  .context-card:not(.hidden):not(.collapsed):not(.moved):not(.folded) ~ .tools .tool { border-bottom: none; border-right: 1px solid var(--border); }
+  .context-card:not(.hidden):not(.collapsed):not(.moved):not(.folded) ~ .tools .tool:last-child { border-right: none; }
   /* 抽屉打开时把滑杆收拢到工具横排上方的自由区：握柄可拖拽、分割线不穿透卡片 */
-  #app:has(#context-card:not(.hidden):not(.collapsed):not(.moved)) #swipe-handle { bottom: calc(154px + 44vh); }
+  #app:has(#context-card:not(.hidden):not(.collapsed):not(.moved):not(.folded)) #swipe-handle { bottom: calc(154px + 44vh); }
+  /* 折叠成标题条后改贴顶部，把底部右缘让给工具栏与纪元轴 */
+  .context-card.folded:not(.moved) { top: 110px; bottom: auto; }
   .route-controls { padding: 6px 6px 6px 12px; gap: 6px; max-width: calc(100vw - 24px); }
   .route-progress { font-size: 12px; margin-right: 2px; }
   /* 深时模式移动端：纪元轴贴底，卡片与工具悬浮其上 */
   .btn-deeptime span { display: none; }
   .deeptime-bar { left: 12px; right: 12px; bottom: 30px; padding: 8px 10px; gap: 6px; }
-  .deep-controls { display: grid; grid-template-columns: repeat(3, 40px) minmax(40px, 1fr) auto; gap: 4px; }
+  .deep-controls { display: grid; grid-template-columns: repeat(3, 40px) minmax(40px, 1fr) auto auto auto; gap: 4px; }
   .deep-controls .btn { font-size: 11px; padding: 5px 7px; }
   .deep-controls .timeline-play { width: 40px; height: 40px; }
   .deep-readout { grid-column: 1 / -1; grid-row: 2; margin: 2px 0 0; justify-content: space-between; }
-  #deep-exit { grid-column: 5; grid-row: 1; margin: 0; }
+  #deep-collapse { grid-column: 4; grid-row: 1; }
+  #deep-exit { grid-column: 6; grid-row: 1; margin: 0; }
   #deep-name { font-size: 14px; }
   .deep-ma { font-size: 10px; white-space: normal; text-align: right; }
   .deep-era { padding: 4px 7px; }
@@ -846,20 +887,14 @@ body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools { 
   .deep-era { display: flex; flex-direction: column; justify-content: center; }
   .deep-era:has(.deep-era-single) { padding-block: 4px; }
   .deep-era:has(.deep-era-single) .deep-era-head { min-height: 36px; }
-  .deep-strip { align-items: center; }
-  #deep-rotate { grid-row: 1; grid-column: 4; }
+  .deep-strip { align-items: stretch; }
+  #deep-rotate { grid-row: 1; grid-column: 5; }
   .deep-period { font-size: 12px; padding: 3px 8px; min-height: 36px; }
   .deep-note { font-size: 10px; line-height: 1.4; }
   .deep-era-head small { font-size: 9px; }
   .deep-era:not(:has(.deep-era-single)) .deep-era-head { margin-bottom: 2px; }
   .deeptime-bar { gap: 4px; }
-  body.deeptime .context-card { bottom: calc(40px + var(--deep-bar-height, 200px)); max-height: min(32vh, calc(100dvh - var(--deep-bar-height, 200px) - 190px)); }
   body.deeptime .tools { bottom: calc(40px + var(--deep-bar-height, 200px)); }
-  body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools {
-    flex-direction: row; left: auto; right: 16px; bottom: calc(50px + var(--deep-bar-height, 200px) + var(--deep-card-height, 32vh));
-  }
-  body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools .tool { border-bottom: none; border-right: 1px solid var(--border); }
-  body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools .tool:last-child { border-right: none; }
   .intro { align-items: flex-end; background: linear-gradient(0deg, rgba(5, 7, 11, 0.97) 0%, rgba(5, 7, 11, 0.9) 46%, rgba(5, 7, 11, 0) 78%); }
   .intro-inner { margin: 0; padding: 24px 24px 40px; width: 100%; }
   .intro h1 { margin: 14px 0 14px; }
@@ -1015,6 +1050,47 @@ body.agent-dragging .agent-ball img { animation: none; }
 .agent-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
 .agent-head-note { margin-left: auto; font-size: 10px; color: var(--muted); font-family: var(--font-mono); }
 .agent-head .card-close { position: static; margin-left: 4px; }
+
+/* 语音朗读：千问 TTS 预置音色库 + 一键静音（面板与气泡栈双入口同步） */
+.agent-voicebar {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--border);
+  background: rgba(64, 94, 255, 0.07);
+}
+.agent-voicebar.mini {
+  align-self: flex-end; margin-bottom: 6px; padding: 4px 8px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--panel-solid); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.agent-voice-toggle {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  padding: 5px 9px; border: 1px solid var(--border); border-radius: 999px;
+  background: none; color: var(--accent); cursor: pointer; font-size: 11px;
+}
+.agent-voice-toggle svg { width: 15px; height: 15px; }
+.agent-voice-toggle:hover { border-color: var(--accent); }
+.agent-voice-toggle.muted { color: var(--muted); }
+.agent-voice-select {
+  flex: 1; min-width: 0; padding: 4px 6px; font-size: 11px;
+  background: var(--panel-solid); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px;
+}
+.agent-voice-select:disabled { opacity: 0.5; }
+.agent-voice-note { font-size: 10px; color: var(--muted); font-family: var(--font-mono); white-space: nowrap; }
+.agent-ball.speaking .agent-ball-spark {
+  width: 46px; height: 46px; margin: -23px; background: none;
+  border: 2px solid rgba(116, 197, 216, 0.8); box-shadow: 0 0 14px rgba(116, 197, 216, 0.55);
+  animation: agent-speak-ring 1.3s ease-out infinite;
+}
+.agent-ball.speaking img { animation: agent-speak-bob 0.9s ease-in-out infinite; }
+@keyframes agent-speak-ring {
+  0% { transform: scale(0.72); opacity: 0.95; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes agent-speak-bob {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
 .agent-messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-height: 120px; }
 .agent-msg { display: flex; gap: 8px; align-items: flex-start; }
 .agent-msg.user { justify-content: flex-end; }
@@ -1145,11 +1221,11 @@ body.deeptime :is(.map-status, .interaction-hint) { display: none; }
   .intro-note { margin-top: 10px; }
   .sidebar { top: 112px; bottom: 34px !important; }
   .context-card:not(.moved):not(.collapsed) { top: 114px; bottom: 44px; left: auto; right: 12px; width: min(340px, 43vw); max-height: calc(100dvh - 158px); padding: 14px; }
-  body.deeptime .context-card:not(.moved):not(.collapsed) { top: 64px; bottom: auto; max-height: calc(100dvh - var(--deep-bar-height, 160px) - 106px); }
-  .deep-controls { display: grid; grid-template-columns: repeat(3, 32px) minmax(170px, 1fr) auto auto; gap: 4px; }
+  .deep-controls { display: grid; grid-template-columns: repeat(3, 32px) minmax(120px, 1fr) auto auto auto auto; gap: 4px; }
   .deep-readout { grid-row: 1; grid-column: 4; margin: 0 8px; justify-content: flex-start; flex-wrap: wrap; gap: 4px; }
   #deep-rotate { grid-row: 1; grid-column: 5; }
-  #deep-exit { grid-row: 1; grid-column: 6; }
+  #deep-collapse { grid-row: 1; grid-column: 6; }
+  #deep-exit { grid-row: 1; grid-column: 7; }
   .deep-texture-status { grid-row: 2; }
   .deep-ma { white-space: normal; }
   .deep-era-head { margin-bottom: 2px; }
@@ -1159,8 +1235,10 @@ body.deeptime :is(.map-status, .interaction-hint) { display: none; }
   .deep-controls > button { min-height: 32px; }
   .deep-controls .timeline-play { height: 32px; width: 32px; }
   #deep-exit { margin-left: auto; }
-  .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools,
-  body.deeptime .context-card:not(.hidden):not(.collapsed):not(.moved) ~ .tools { left: 66px; right: auto; bottom: auto; top: 66px; }
+  .context-card:not(.hidden):not(.collapsed):not(.moved):not(.folded) ~ .tools { left: 66px; right: auto; bottom: auto; top: 66px; }
+  /* 折叠后 top/bottom 双锚会把标题条拉满整列：放开底锚让它收成一条，工具栏回到右缘且避开纪元轴 */
+  .context-card.folded:not(.moved) { bottom: auto; }
+  .context-card.folded:not(.moved) ~ .tools { bottom: 84px; }
   .route-controls { left: 12px; right: auto; max-width: 52vw; transform: none; }
   .route-progress { max-width: 130px; white-space: normal; }
   .agent-panel { max-height: 88dvh; }
@@ -1181,11 +1259,8 @@ body.deeptime :is(.map-status, .interaction-hint) { display: none; }
 }
 .agent-inputrow input:focus { border-color: var(--border-strong); }
 
-/* 1b) 向导展开时隐去背后卡片正文，避免气泡下方漏出杂字 */
+/* 1b) 向导展开时介绍栏保持可见可交互：气泡与卡片允许重叠，不再整卡隐去 */
 .context-card, .card-chrome { transition: opacity 0.22s var(--ease-out), visibility 0.22s; }
-body.agent-overlay .context-card, body.agent-overlay .card-chrome {
-  opacity: 0 !important; visibility: hidden; pointer-events: none;
-}
 
 /* 2) 气泡组整体渐隐（时长由 JS 依 timings 写入） */
 .agent-stack { transition: opacity 0.9s ease; }
@@ -1351,5 +1426,83 @@ body.agent-dragging .agent-ball-spark { animation-play-state: paused; }
 .context-card.zoom-away, .card-chrome.zoom-away, .compare-controls.zoom-away {
   opacity: 0 !important; visibility: hidden; pointer-events: none;
   transition: opacity 0.25s var(--ease-out), visibility 0.25s;
+}
+
+/* ---------- 手机竖屏拦截遮罩：横屏才放行 ---------- */
+#rotate-gate {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; overflow-y: auto;
+  background:
+    radial-gradient(120% 80% at 50% 112%, rgba(232, 163, 61, 0.16), transparent 62%),
+    radial-gradient(90% 64% at 50% -12%, rgba(116, 197, 216, 0.14), transparent 60%),
+    var(--bg);
+  scrollbar-width: thin; scrollbar-color: rgba(232, 163, 61, 0.5) rgba(236, 231, 220, 0.06);
+}
+#rotate-gate.hidden { display: none; }
+.rotate-inner {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: 14px; max-width: 420px; margin: auto;
+}
+.rotate-inner > * { animation: rotate-rise 0.7s var(--ease-out) backwards; }
+.rotate-inner > :nth-child(2) { animation-delay: 0.08s; }
+.rotate-inner > :nth-child(3) { animation-delay: 0.16s; }
+.rotate-inner > :nth-child(4) { animation-delay: 0.24s; }
+.rotate-inner > :nth-child(5) { animation-delay: 0.32s; }
+.rotate-inner > :nth-child(6) { animation-delay: 0.4s; }
+.rotate-inner > :nth-child(7) { animation-delay: 0.48s; }
+@keyframes rotate-rise { from { opacity: 0; transform: translateY(14px); } }
+.rotate-glyph svg { width: 116px; height: 116px; overflow: visible; }
+.rotate-device { transform-origin: 60px 60px; animation: rotate-device 3s var(--ease-out) infinite; }
+@keyframes rotate-device {
+  0%, 14% { transform: rotate(0deg); }
+  46%, 74% { transform: rotate(90deg); }
+  96%, 100% { transform: rotate(0deg); }
+}
+.rotate-orbit { animation: rotate-orbit 9s linear infinite; transform-origin: 60px 60px; }
+@keyframes rotate-orbit { to { transform: rotate(360deg); } }
+.rotate-kicker {
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.22em;
+  color: var(--accent); text-transform: uppercase;
+}
+#rotate-title {
+  font-family: var(--font-display); font-size: 34px; font-weight: 700;
+  letter-spacing: 0.08em; color: var(--text); line-height: 1.3;
+}
+.rotate-copy { font-size: 13px; line-height: 1.9; color: var(--muted); }
+.rotate-lock { display: inline-flex; align-items: center; gap: 8px; }
+.rotate-lock svg { width: 16px; height: 16px; }
+.rotate-note {
+  min-height: 18px; font-family: var(--font-mono); font-size: 11px;
+  line-height: 1.6; color: var(--late);
+}
+.rotate-brand {
+  display: inline-flex; align-items: center; gap: 7px; margin-top: 6px;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; color: var(--muted);
+}
+.rotate-brand svg { width: 15px; height: 15px; color: var(--accent); }
+/* 微信内置浏览器引导：与横屏遮罩同一套视觉，层级更高，可关闭 */
+#wechat-gate {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px; overflow-y: auto;
+  background:
+    radial-gradient(120% 80% at 50% 112%, rgba(232, 163, 61, 0.16), transparent 62%),
+    radial-gradient(90% 64% at 50% -12%, rgba(116, 197, 216, 0.14), transparent 60%),
+    var(--bg);
+  scrollbar-width: thin; scrollbar-color: rgba(232, 163, 61, 0.5) rgba(236, 231, 220, 0.06);
+}
+#wechat-gate.hidden { display: none; }
+.wechat-inner { gap: 12px; }
+#wechat-title { font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: 0.08em; color: var(--text); line-height: 1.3; }
+.wechat-host {
+  font-family: var(--font-mono); font-size: 12px; color: var(--late);
+  padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: rgba(116, 197, 216, 0.06); word-break: break-all; text-align: left; user-select: all;
+}
+.wechat-steps { margin: 0; padding-left: 22px; text-align: left; font-size: 13px; line-height: 1.9; color: var(--text); }
+.wechat-steps li::marker { font-family: var(--font-mono); color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .rotate-device, .rotate-orbit, .rotate-inner > * { animation: none; }
 }
 

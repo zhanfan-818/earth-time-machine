@@ -12,6 +12,10 @@ import { initCardResize } from './cardresize.js';
 import { initToolsDrag, initCompareDrag, initAiDrag } from './toolsdrag.js';
 import { initDeepTime } from './deeptime.js';
 import { initAgent } from './agent.js';
+import { initVoice } from './voice.js';
+import { loadCities } from './cities.js';
+import { normalizeGazetteer, normalizeTheaters, normalizeRoutes } from './gcj.js';
+import { initRotate, initWechatGate } from './rotate.js';
 import { initNotebook } from './notebook.js';
 import { el, show, hide, toast } from './ui.js';
 import releasesData from './data/releases.json';
@@ -111,7 +115,10 @@ function wireUI() {
     if (app.state.mode === 'deeptime') return;
     if (app.state.mode === 'compare') { app.pauseRoute?.(); app.exitCompare(); app.clearContext(); return; }
     app.enterCompare({ earlyIdx: app.state.releaseIdx, lateIdx: app.releases.length - 1 });
-    toast('对比模式：拖动中间滑杆，左右对照两期影像');
+    hide(document.getElementById('interaction-hint')); // 与对比提示同处底部中央，避免叠框
+    // 触屏无 Shift/滚轮，旋转提示仅对精确指针设备给出，避免误导
+    const rotateTip = matchMedia('(pointer: fine)').matches ? '；按住 Shift 拖动滑杆可旋转分割线，双击回正' : '';
+    toast(`对比模式：拖动中间滑杆，左右对照两期影像${rotateTip}`, rotateTip ? 5600 : 3200);
   });
 
   // 工具
@@ -120,7 +127,6 @@ function wireUI() {
   document.getElementById('tool-zoomin').addEventListener('click', () => app.map.zoomIn());
   document.getElementById('tool-zoomout').addEventListener('click', () => app.map.zoomOut());
   document.getElementById('tool-globe').addEventListener('click', () => {
-    if (app.state.mode === 'deeptime') { app.deepGlobe(); return; }
     app.clearRouteState(); app.setMeasure(false);
     app.exitCompare(); app.clearContext();
     flyTo(app.map, { coords: [105, 32], zoom: 1.7 }, 2000);
@@ -149,11 +155,13 @@ function wireUI() {
     dismissIntro();
     app.map.easeTo({ padding: NO_PADDING, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : INTRO_EXIT_MS });
     show(document.getElementById('interaction-hint'));
+    app.agentIntroduce?.();
   });
   document.getElementById('intro-deeptime').addEventListener('click', () => {
     dismissIntro();
     app.map.setPadding(NO_PADDING);
     app.enterDeepTime();
+    app.agentIntroduce?.();
   });
   const hint = document.getElementById('interaction-hint');
   hint.querySelector('button').addEventListener('click', () => hide(hint));
@@ -220,9 +228,10 @@ function boot() {
   try {
     const releases = releasesData;
     app.releases = releases;
-    app.theaters = theatersData.theaters; app.theaterMeta = theatersData.meta;
-    app.routes = routesData.routes; app.routeMeta = routesData.meta;
-    app.gazetteer = gazetteerData.places;
+    app.theaters = normalizeTheaters(theatersData.theaters); app.theaterMeta = theatersData.meta;
+    app.routes = normalizeRoutes(routesData.routes); app.routeMeta = routesData.meta;
+    app.gazetteer = normalizeGazetteer(gazetteerData.places);
+    loadCities(); // 后台预热离线索引：千问球报出中小城市时先查本地，再兜底 Photon
     app.state.releaseIdx = releases.length - 1;
     app.state.compare.lateIdx = releases.length - 1;
 
@@ -250,6 +259,9 @@ function boot() {
     initAiDrag();
     initDeepTime(app);
     initAgent(app);
+    initVoice(app);
+    initRotate();
+    initWechatGate();
     wireUI();
     initMapStatus();
     initNotebook(app);
