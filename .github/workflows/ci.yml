@@ -13,6 +13,9 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      # 单元测试中依赖真实浏览器的 3 项用例使用 EDGE_PATH 指定的 Chromium/Chrome
+      EDGE_PATH: /usr/bin/google-chrome
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
