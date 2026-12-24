@@ -160,12 +160,60 @@
       <div id="ai-body" class="ai-body" aria-live="polite"></div>
     </div>
 
-    <div id="agent-stack" class="agent-stack hidden">
-      <div id="agent-bubbles" class="agent-bubbles" role="log" aria-live="polite" aria-label="千问时光向导气泡"></div>
-      <form id="agent-quick-form" class="agent-quick hidden">
+    <div id="agent-stack" class="agent-stack hidden" role="dialog" aria-label="千问时光向导聊天">
+      <div class="agent-chat-head">
+        <img src="./qwen-logo.png" alt="" class="agent-chat-logo" />
+        <div class="agent-chat-title"><strong>千问时光向导</strong><span>AI 生成内容均已标识</span></div>
+        <div class="agent-chat-dock" role="group" aria-label="千问聊天工具">
+          <button class="agent-head-action" type="button" data-agent-tool="voice" title="调整千问声音" aria-label="调整千问声音">声音</button>
+          <button class="agent-head-action" type="button" data-agent-tool="search" title="扩展搜索" aria-label="打开扩展搜索">搜索</button>
+        </div>
+        <button id="agent-chat-close" class="card-close" type="button" title="收起聊天" aria-label="收起千问聊天">&times;</button>
+      </div>
+      <div id="agent-bubbles" class="agent-bubbles" role="log" aria-live="polite" aria-label="千问时光向导消息"></div>
+      <form id="agent-search-form" class="agent-search-form hidden" aria-label="扩展搜索条件">
+        <div class="agent-search-grid">
+          <label class="agent-search-wide">地点
+            <input id="agent-search-place" type="text" maxlength="80" autocomplete="off" placeholder="如：深圳、丽江、咸海" />
+          </label>
+          <label>开始日期
+            <input id="agent-search-start" type="date" />
+          </label>
+          <label>结束日期
+            <input id="agent-search-end" type="date" />
+          </label>
+          <label class="agent-search-wide">关键词
+            <input id="agent-search-keyword" type="text" maxlength="80" autocomplete="off" placeholder="如：前海、港口、城市化" />
+          </label>
+        </div>
+        <div class="agent-search-actions">
+          <span id="agent-search-status" class="agent-search-status" role="status" aria-live="polite"></span>
+          <button id="agent-search-submit" class="btn btn-primary" type="submit">检索资料</button>
+          <button id="agent-search-close" class="agent-search-close" type="button">收起</button>
+        </div>
+      </form>
+      <form id="agent-quick-form" class="agent-quick" aria-label="输入千问问题">
         <input id="agent-quick-input" type="text" maxlength="120" placeholder="想去哪？如：深圳的变迁 / 侏罗纪…" autocomplete="off" spellcheck="false" enterkeyhint="send" aria-label="输入想去的地方或问题" />
         <button class="agent-quick-send" type="submit">发送</button>
       </form>
+    </div>
+    <div id="agent-guide-widget" class="agent-guide-widget hidden" role="dialog" aria-label="千问首次指引与声音设置">
+      <div class="agent-widget-head">
+        <img class="agent-widget-logo" src="./qwen-logo.png" alt="" />
+        <div class="agent-widget-title"><strong id="agent-widget-title">千问时光向导</strong><span id="agent-widget-note">首次使用 · 4 步入门</span></div>
+        <button id="agent-guide-close" class="card-close" type="button" title="关闭" aria-label="关闭千问小组件">&times;</button>
+      </div>
+      <div id="agent-guide" class="agent-guide hidden" aria-live="polite">
+        <div class="agent-guide-progress"><span id="agent-guide-count"></span><span id="agent-guide-dots" class="agent-guide-dots"></span></div>
+        <h2 id="agent-guide-title"></h2>
+        <p id="agent-guide-text"></p>
+        <p id="agent-guide-tip" class="agent-guide-tip"></p>
+        <div class="agent-guide-actions">
+          <button id="agent-guide-prev" class="btn" type="button">上一步</button>
+          <button id="agent-guide-next" class="btn btn-primary" type="button">下一步</button>
+        </div>
+      </div>
+      <div id="agent-voice-tools" class="agent-voice-tools"></div>
     </div>
     <button id="agent-ask" class="agent-ask hidden" type="button">问问千问</button>
     <section id="agent-panel" class="agent-panel hidden" role="dialog" aria-label="千问时光向导对话">
@@ -173,6 +221,8 @@
         <img src="./qwen-logo.png" alt="" class="agent-logo" />
         <span class="agent-title">千问时光向导</span>
         <span class="agent-head-note">AI 生成内容已明示</span>
+        <button class="agent-head-action" type="button" data-agent-tool="voice" aria-label="调整千问声音">声音</button>
+        <button class="agent-head-action" type="button" data-agent-tool="search" aria-label="打开扩展搜索">搜索</button>
         <button id="agent-close" class="card-close" title="收起对话" aria-label="收起对话">&times;</button>
       </header>
       <div id="agent-messages" class="agent-messages" aria-live="polite"></div>
@@ -182,7 +232,7 @@
         <button class="btn btn-primary" type="submit">发送</button>
       </form>
     </section>
-    <button id="agent-ball" class="agent-ball" type="button" title="千问时光向导：左键气泡对话，右键完整聊天框，可拖动到任意位置" aria-label="千问时光向导：左键气泡对话，右键完整聊天框">
+    <button id="agent-ball" class="agent-ball" type="button" title="千问时光向导：左键气泡对话，右键完整聊天框，可拖动到任意位置" aria-label="千问时光向导：左键气泡对话，右键完整聊天框" aria-controls="agent-stack agent-panel agent-guide-widget" aria-expanded="false">
       <img src="./qwen-logo.png" alt="通义千问" />
       <i class="agent-ball-spark" aria-hidden="true"></i>
     </button>

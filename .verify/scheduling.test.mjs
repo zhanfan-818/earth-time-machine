@@ -55,7 +55,7 @@ class Node extends EventTarget {
     this.attributes = new Map();
     this.className = '';
     this.dataset = {};
-    this.textContent = '';
+    this._text = '';
     this.innerHTML = '';
     this.value = '';
     this.classList = {
@@ -66,6 +66,8 @@ class Node extends EventTarget {
     };
   }
   get firstChild() { return this.children[0] || null; }
+  get textContent() { return this._text + this.children.map(child => child.textContent).join(''); }
+  set textContent(value) { this._text = value == null ? '' : String(value); this.children = []; }
   animate() { return { finished: Promise.resolve() }; }
   setAttribute(name, value) {
     this.attributes.set(name, String(value));

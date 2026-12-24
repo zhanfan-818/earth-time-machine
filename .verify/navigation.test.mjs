@@ -85,7 +85,7 @@ function harness() {
     if (['context-card', 'route-controls', 'search-results'].includes(id)) n.classList.add('hidden');
   }
   for (const panel of ['routes', 'theaters']) { const n = appNode.appendChild(new Node('button')); n.className = 'sidebar-tab'; n.setAttribute('data-panel', `panel-${panel}`); }
-  const tools = appNode.appendChild(new Node()); tools.className = 'tools';
+  const tools = appNode.appendChild(new Node()); tools.className = 'tools'; tools.setAttribute('aria-label', '地图工具');
   const searchBox = appNode.appendChild(new Node()); searchBox.className = 'search-box';
   for (const id of ['search-input', 'search-results']) {
     const n = document.getElementById(id); appNode.children = appNode.children.filter(c => c !== n); searchBox.appendChild(n);
@@ -415,25 +415,29 @@ test('new card children expand collapsed content but user can still fold; card k
   const h = harness(), card = h.byId('context-card'); card.className = ''; h.init('cardresize.js', 'initCardResize'); h.flushMutations();
   card.classList.add('collapsed'); h.flushMutations(); assert.equal(card.classList.contains('collapsed'), true);
   card.innerHTML = ''; card.appendChild(new h.Node('p')); h.flushMutations(); assert.equal(card.classList.contains('collapsed'), false);
-  const chrome = h.byId('card-chrome'), grip = chrome.querySelector('.card-grip'), drag = chrome.querySelector('.card-drag');
-  assert.equal(grip.getAttribute('tabindex'), '0'); assert.ok(grip.getAttribute('aria-label'));
-  const left = card.getBoundingClientRect().left; drag.dispatch('keydown', { key: 'ArrowLeft' }); assert.ok(card.getBoundingClientRect().left < left);
+  const chrome = h.byId('card-chrome'), grip = chrome.querySelector('.card-grip');
+  assert.equal(card.getAttribute('tabindex'), '0'); assert.match(card.getAttribute('aria-label'), /方向键移动/);
+  assert.equal(grip.getAttribute('tabindex'), '0'); assert.match(grip.getAttribute('aria-label'), /方向键缩放/);
+  const left = card.getBoundingClientRect().left; card.dispatch('keydown', { key: 'ArrowLeft' }); assert.ok(card.getBoundingClientRect().left < left);
   const width = card.offsetWidth; grip.dispatch('keydown', { key: 'ArrowLeft' }); assert.ok(card.offsetWidth > width);
   const reset = chrome.querySelector('[aria-label="复位布局"]'); assert.ok(reset); reset.click(); assert.equal(card.classList.contains('moved'), false); assert.equal(card.style.width, '');
   chrome.querySelector('.card-fold').click(); h.flushMutations(); assert.equal(card.classList.contains('folded'), true);
 });
 
-test('tools and compare handles support keyboard movement/reset while retaining pointer docking and restore', () => {
+test('tools container supports keyboard movement/reset while retaining pointer docking and restore', () => {
   const h = harness(); h.init('toolsdrag.js', 'initToolsDrag'); h.init('toolsdrag.js', 'initCompareDrag');
-  for (const [target, gripSelector, tabSelector] of [[h.document.querySelector('.tools'), '.tool-grip', '.tools-tab'], [h.byId('compare-controls'), '.compare-grip', '.compare-tab']]) {
-    const grip = target.querySelector(gripSelector), left = target.getBoundingClientRect().left;
-    grip.dispatch('keydown', { key: 'ArrowLeft' }); assert.ok(target.getBoundingClientRect().left < left);
-    grip.dispatch('keydown', { key: 'Home' }); assert.equal(target.classList.contains('floating'), false);
-    const reset = target.querySelector('[aria-label="复位布局"]'); assert.ok(reset); assert.ok(reset.getAttribute('title'));
-    grip.dispatch('pointerdown', { clientX: 400, clientY: 120, pointerId: 1 }); grip.dispatch('pointermove', { clientX: 0, clientY: 120 }); grip.dispatch('pointerup');
-    assert.equal(target.classList.contains('docked'), true); h.document.querySelector(tabSelector).click(); assert.equal(target.classList.contains('floating'), true);
-    reset.click(); assert.equal(target.classList.contains('floating'), false);
-  }
+  const target = h.document.querySelector('.tools'), left = target.getBoundingClientRect().left;
+  assert.equal(target.getAttribute('tabindex'), '0'); assert.equal(target.getAttribute('aria-label'), '地图工具'); assert.match(target.title, /方向键移动/);
+  target.dispatch('keydown', { key: 'ArrowLeft' }); assert.ok(target.getBoundingClientRect().left < left);
+  target.dispatch('keydown', { key: 'Home' }); assert.equal(target.classList.contains('floating'), false);
+  const reset = target.querySelector('[aria-label="复位布局"]'); assert.ok(reset); assert.ok(reset.getAttribute('title'));
+  target.dispatch('pointerdown', { clientX: 400, clientY: 120, pointerId: 1 });
+  target.dispatch('pointermove', { clientX: 0, clientY: 120, pointerId: 1 });
+  target.dispatch('pointerup', { clientX: 0, clientY: 120, pointerId: 1 });
+  assert.equal(target.classList.contains('docked'), true);
+  h.document.querySelector('.tools-tab').click(); assert.equal(target.classList.contains('floating'), true);
+  reset.click(); assert.equal(target.classList.contains('floating'), false);
+  assert.equal(h.byId('compare-controls').classList.contains('floating'), false, 'fixed compare controls remain stationary');
 });
 
 /* ---- 目录外小城市地理编码（千问球 geo 导航） ---- */

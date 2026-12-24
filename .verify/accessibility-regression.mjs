@@ -6,8 +6,9 @@ const results = [];
 async function check(name, fn) { try { await fn(); results.push({ name, status:'PASS' }); } catch (e) { results.push({ name,status:'FAIL',reason:e.message }); } }
 try {
   const page = await browser.newPage();
-  await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true });
   await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.evaluateOnNewDocument(() => localStorage.setItem('etm-guide-seen-v1', '1'));
   await page.goto(process.env.TEST_URL || 'http://127.0.0.1:5173/', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => __app.map?.isStyleLoaded());
   await page.click('#intro-deeptime');
@@ -25,7 +26,7 @@ try {
     assert.ok(await page.$eval('#sidebar', e=>e.inert));
     assert.equal(await page.$eval('#sidebar-toggle',e=>e.getAttribute('aria-expanded')), 'false');
   });
-  await check('手机竖屏深时时间轴不过度挤占地球视野', async () => {
+  await check('手机横屏深时时间轴不过度挤占地球视野', async () => {
     const height = await page.$eval('#deeptime-bar',e=>e.getBoundingClientRect().height);
     assert.ok(height <= 210, '时间轴高度 '+height);
   });

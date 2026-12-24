@@ -8,7 +8,7 @@ const PNG = readFileSync('E:/quoder/work/earth-timemachine/.verify/tile.png');
 const HOSTS = ['wayback-usw2.maptiles.arcgis.com', 'wayback-a.maptiles.arcgis.com', 'wayback-b.maptiles.arcgis.com'];
 
 const VISION_TEXT = 'AI 解说测试：画面格局稳定，可见水体与建成区。';
-const visionPosts = [], chatPosts = [], photonLog = [];
+const visionPosts = [], chatPosts = [], aiRequests = [], photonLog = [];
 let photonMode = 'ok'; // ok | empty | down
 
 const browser = await puppeteer.launch({ executablePath: EDGE, headless: 'new', args: ['--no-sandbox', '--disable-gpu', '--use-gl=swiftshader', '--enable-webgl', '--autoplay-policy=no-user-gesture-required'] });
@@ -26,8 +26,11 @@ p.on('request', req => {
   const u = new URL2(req.url());
   if (HOSTS.some(h => req.url().includes(h))) return req.respond({ status: 200, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' }, body: PNG });
   if (u.pathname === '/functions/v1/app' && req.method() === 'POST') {
-    const body = JSON.parse(req.postData() || '{}');
+    const raw = req.postData() || '';
+    const body = JSON.parse(raw);
+    const requestOrigin = req.headers()['origin'] || '';
     if (body.mode === 'tts') return req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'service_not_configured' }) });
+    aiRequests.push({ mode: body.mode, raw, origin: requestOrigin, expectedOrigin: u.origin });
     if (body.mode === 'chat') {
       chatPosts.push(body);
       const last = body.messages?.at(-1)?.content || '';
@@ -77,6 +80,7 @@ let s = await aiState();
 let post = visionPosts.at(-1);
 check('explore 模式开放 AI 解说（不再要求对比）', !s.hidden && s.head === 'AI 即时解说 · 当前屏幕');
 check('single 载荷：屏幕截图 + scene{kind:single,date}', /^data:image\/jpeg;base64,/.test(post.image) && post.scene?.kind === 'single' && /^\d{4}-\d{2}-\d{2}$/.test(post.scene.date) && post.earlyDate === undefined);
+check('single 首键与字段顺序', aiRequests.at(-1).raw.startsWith('{"mode":"vision","image":') && Object.keys(post)[0] === 'mode');
 check('single 文案 + 范围声明', s.text.includes(VISION_TEXT) && s.text.includes('当前地图屏幕的一张截图') && s.text.includes('版本发布日期'));
 await p.screenshot({ path: OUT + '/401-ai-single.png' });
 await p.click('#ai-close'); await sleep(200);
@@ -89,6 +93,7 @@ await p.evaluate(() => window.__app.aiCommentary());
 await waitAI('AI 即时解说 · 当前屏幕');
 post = visionPosts.at(-1);
 check('single 场景携带剧场地点名', post.scene?.kind === 'single' && post.scene?.label === theater.name, JSON.stringify({ label: post.scene?.label }));
+check('single 地点载荷保持 mode→image→scene', aiRequests.at(-1).raw.startsWith('{"mode":"vision","image":') && Object.keys(post).slice(0, 3).join(',') === 'mode,image,scene');
 await p.click('#ai-close'); await sleep(200);
 
 /* ---- 3. 对比模式仍走两期拼接 ---- */
@@ -98,6 +103,7 @@ await p.evaluate(() => window.__app.aiCommentary());
 await waitAI('AI 即时解说');
 s = await aiState(); post = visionPosts.at(-1);
 check('compare 载荷：两期瓦片拼接（无 scene）', post.scene === undefined && !!post.earlyDate && !!post.lateDate);
+check('compare 首键与字段顺序', aiRequests.at(-1).raw.startsWith('{"mode":"vision","image":') && Object.keys(post).join(',') === 'mode,image,earlyDate,lateDate');
 check('compare 文案标注两期拼接范围', s.text.includes('同一块瓦片的两期拼接图') && s.text.includes('版本发布日期'));
 await p.click('#ai-close'); await p.evaluate(() => window.__app.exitCompare()); await sleep(400);
 
@@ -109,6 +115,7 @@ await p.evaluate(() => [...document.querySelectorAll('#deeptime-detail .card-act
 await p.waitForFunction(() => document.getElementById('ai-body').textContent.includes('AI 解说测试'), { timeout: 20000 });
 s = await aiState(); post = visionPosts.at(-1);
 check('深时按钮走真 AI（paleo 载荷 + 标题）', s.head === '深时 AI 解说' && post.scene?.kind === 'paleo' && /侏罗纪/.test(post.scene?.label || '') && /^data:image\/jpeg/.test(post.image), JSON.stringify(post.scene));
+check('paleo 首键与字段顺序', aiRequests.at(-1).raw.startsWith('{"mode":"vision","image":') && Object.keys(post).slice(0, 3).join(',') === 'mode,image,scene');
 check('paleo 文案声明复原示意', s.text.includes('复原示意'));
 await p.screenshot({ path: OUT + '/402-ai-paleo.png' });
 await p.click('#ai-close'); await sleep(200);
@@ -155,6 +162,7 @@ await p.evaluate(() => { document.getElementById('agent-quick-input').value = '�
 await p.waitForFunction(() => window.__app.state.mode === 'compare' && (document.getElementById('context-card').textContent.includes('深圳') || document.getElementById('agent-bubbles').textContent.includes('深圳')), { timeout: 25000 });
 check('深圳本地目录直达（未新增聊天请求）', chatPosts.length === chatBefore + 3, `chatPosts=${chatPosts.length - chatBefore}`);
 check('AI 请求仅来自解说按钮', visionPosts.length === photonBefore);
+check('真实浏览器 POST 同源且 mode 首键', aiRequests.length > 0 && aiRequests.every(r => r.origin === r.expectedOrigin && r.raw.startsWith(`{"mode":"${r.mode}"`)), JSON.stringify(aiRequests.map(r => ({ mode: r.mode, origin: r.origin, expectedOrigin: r.expectedOrigin, prefix: r.raw.slice(0, 24) }))));
 
 await p.evaluate(() => window.__app.agent.close()); await sleep(200);
 check('页面无未捕获错误', errs.length === 0, errs.slice(0, 3).join(' | '));

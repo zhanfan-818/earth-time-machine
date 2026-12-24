@@ -8,8 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --experimental-vm-modules --test .verify/tiles.test.mjs .verify/navigation.test.mjs .verify/notebook.test.mjs .verify/scheduling.test.mjs .verify/deep-runtime.test.mjs .verify/ai-safety.test.mjs .verify/content-preservation.test.mjs .verify/content-crs.test.mjs && node .verify/agent-handler-test.mjs",
-    "test:browser": "node .verify/behavior-regression.mjs && node .verify/accessibility-regression.mjs && node .verify/full-flow.mjs"
+    "test": "node --experimental-vm-modules --test .verify/tiles.test.mjs .verify/navigation.test.mjs .verify/notebook.test.mjs .verify/scheduling.test.mjs .verify/deep-runtime.test.mjs .verify/ai-safety.test.mjs .verify/content-preservation.test.mjs .verify/content-crs.test.mjs .verify/guide.test.mjs .verify/public-search.test.mjs .verify/internal-evidence.test.mjs .verify/search-handler.test.mjs && node .verify/agent-handler-test.mjs",
+    "test:browser": "node .verify/behavior-regression.mjs && node .verify/accessibility-regression.mjs && node .verify/full-flow.mjs && node .verify/guide-browser.test.mjs && node .verify/dock-browser.test.mjs && node .verify/search-browser.test.mjs"
   },
   "dependencies": {
     "maplibre-gl": "^6.18.0"

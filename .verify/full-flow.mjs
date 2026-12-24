@@ -32,6 +32,7 @@ async function setup(context, init) {
     } catch (e) { if (!p.isClosed()) errors.push(`intercept: ${e.message}`); }
   });
   if (init) await p.evaluateOnNewDocument(init);
+  else await p.evaluateOnNewDocument(() => localStorage.setItem('etm-guide-seen-v1', '1'));
   await p.goto(URL_BASE, { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => window.__app?.map?.isStyleLoaded());
   await p.click('#intro-start');
@@ -57,8 +58,19 @@ async function fill(selector, value) {
   await click(selector); await page.keyboard.down('Control'); await page.keyboard.press('A'); await page.keyboard.up('Control'); await page.type(selector, value);
 }
 async function panel(id) {
-  if (await page.$eval('#sidebar', e => e.classList.contains('collapsed'))) await click('#sidebar-toggle');
-  await click(`.sidebar-tab[data-panel="${id}"]`);
+  if (await page.$eval('#sidebar', e => e.classList.contains('collapsed'))) {
+    await click('#sidebar-toggle');
+    await page.waitForFunction(() => {
+      const sidebar = document.getElementById('sidebar');
+      const style = getComputedStyle(sidebar);
+      return !sidebar.classList.contains('collapsed') && !sidebar.inert && style.opacity === '1' && (style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)');
+    });
+  }
+  await page.$eval(`.sidebar-tab[data-panel="${id}"]`, e => e.click());
+  await page.waitForFunction(panelId => {
+    const shown = document.getElementById(panelId);
+    return shown.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished');
+  }, {}, id);
 }
 const settle = () => page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('earth-timemachine.notebook.v1'))?.records || []);
@@ -70,6 +82,9 @@ async function saveNote(title) {
 }
 try {
   page = await setup(browser);
+  await check('普通全流程测试跳过首次千问指引', async () => {
+    assert.equal(await page.$eval('#agent-guide-widget', e => e.classList.contains('hidden')), true);
+  });
   await check('原入口、198期时间轴与关于来源可达', async () => {
     assert.equal(await page.$eval('.timeline-slider', e => +e.max + 1), 198);
     await panel('panel-about'); assert.equal(await page.$$eval('#source-list a', e => e.length), 8);
@@ -154,6 +169,17 @@ try {
       await page.evaluate(() => { if (__app.state.mode === 'deeptime') __app.exitDeepTime(); __app.clearRouteState(); __app.clearContext(); __app.exitCompare(); });
       await panel('panel-notebook'); await click('.notebook-entry .notebook-return');
       await page.waitForFunction(() => !document.querySelector('#panel-notebook').getAttribute('aria-busy') || document.querySelector('#panel-notebook').getAttribute('aria-busy') === 'false');
+      await page.waitForFunction(snapshot => __app.state.mode === snapshot.mode
+        && __app.state.deepPeriod === snapshot.deepPeriod
+        && __app.state.deepLifeEvent === snapshot.deepLifeEvent
+        && __app.state.activeTheater === snapshot.activeTheater, {}, note.snapshot);
+      await page.waitForFunction(() => !__app.map.isMoving());
+      await page.waitForFunction(snapshot => {
+        const center = __app.map.getCenter();
+        return Math.abs(center.lng - snapshot.view.center[0]) < .001
+          && Math.abs(center.lat - snapshot.view.center[1]) < .001
+          && Math.abs(__app.map.getZoom() - snapshot.view.zoom) < .001;
+      }, {}, note.snapshot);
       await settle();
       const state = await page.evaluate(() => ({ ...__app.state, center: __app.map.getCenter().toArray(), zoom: __app.map.getZoom() }));
       assert.equal(state.mode, note.snapshot.mode, kind); assert.equal(state.activeTheater, note.snapshot.activeTheater, kind);
@@ -220,13 +246,55 @@ try {
     page.once('dialog', d => d.accept()); await click('.notebook-delete');
     await page.waitForFunction(count => JSON.parse(localStorage.getItem('earth-timemachine.notebook.v1')).records.length === count - 1, {}, count);
   });
-  await check('手机笔记编辑布局不超屏且没有未捕获错误', async () => {
+  await check('手机竖屏旋转门与横屏真实侧栏笔记编辑', async () => {
     await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
-    await page.waitForFunction(() => window.__app?.map?.isStyleLoaded());
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    try { await page.waitForFunction(() => window.__app?.map?.isStyleLoaded(), { timeout: 60000 }); }
+    catch (error) { await page.screenshot({ path: output('shots/full-flow-mobile-timeout.png') }); throw error; }
+    await page.waitForFunction(() => {
+      const gate = document.getElementById('rotate-gate'), style = getComputedStyle(gate);
+      return !gate.classList.contains('hidden') && style.display !== 'none' && style.visibility !== 'hidden'
+        && document.getElementById('app').inert;
+    }, { timeout: 10000 });
+    assert.equal(await page.$eval('#rotate-gate', gate => {
+      const r = gate.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    }), true);
+
+    await page.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true });
+    await page.waitForFunction(() => {
+      const gate = document.getElementById('rotate-gate');
+      return gate.classList.contains('hidden') && !document.getElementById('app').inert && innerWidth === 820;
+    }, { timeout: 10000 });
     if (await page.$eval('#intro', e => !e.classList.contains('hidden'))) await click('#intro-start');
-    await panel('panel-notebook'); await click('#notebook-record');
+    await page.waitForFunction(() => !__app.map.isMoving());
+    if (await page.$eval('#sidebar', e => e.classList.contains('collapsed'))) {
+      await click('#sidebar-toggle');
+      await page.waitForFunction(() => {
+        const sidebar = document.getElementById('sidebar'), style = getComputedStyle(sidebar);
+        return !sidebar.classList.contains('collapsed') && !sidebar.inert && style.opacity === '1'
+          && (style.transform === 'none' || style.transform === 'matrix(1, 0, 0, 1, 0, 0)');
+      });
+    }
+    await click('.sidebar-tab[data-panel="panel-notebook"]');
+    await page.waitForFunction(() => {
+      const panel = document.getElementById('panel-notebook');
+      return !panel.classList.contains('hidden') && panel.getAnimations({ subtree: true }).every(animation => animation.playState === 'finished');
+    });
+    const count = (await stored()).length;
+    await page.$eval('#notebook-record', node => node.click());
+    await page.waitForFunction(() => !document.querySelector('#panel-notebook form').classList.contains('hidden'), { timeout: 5000 })
+      .catch(async error => { throw new Error(`${error.message}; ${await page.$eval('#notebook-status', node => node.textContent)}`); });
+    await page.$eval('#notebook-title', node => { node.focus(); node.select(); });
+    await page.keyboard.type('手机横屏侧栏笔记');
+    await page.$eval('#notebook-text', node => { node.focus(); node.select(); });
+    await page.keyboard.type('旋转门放行后，通过真实侧栏入口保存横屏观察。');
     await page.screenshot({ path: output('shots/full-flow-notebook-mobile.png') });
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.$eval('#notebook-save', node => node.click());
+    await page.waitForFunction(() => document.querySelector('#notebook-status').textContent.includes('保存成功'));
+    await page.waitForFunction(count => (JSON.parse(localStorage.getItem('earth-timemachine.notebook.v1'))?.records || []).length === count + 1, {}, count);
+    assert.equal((await stored())[0].title, '手机横屏侧栏笔记');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 820);
     assert.deepEqual(errors, []);
   });
   await check('损坏存储不被覆盖且提供救援下载', async () => {

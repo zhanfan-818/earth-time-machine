@@ -963,11 +963,13 @@ body.agent-dragging .agent-ball img { animation: none; }
 }
 
 .agent-stack {
-  position: fixed; z-index: 44; width: min(320px, calc(100vw - 24px));
+  position: fixed; z-index: 44; width: min(360px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px); overflow: hidden; scrollbar-width: thin;
   display: flex; flex-direction: column; gap: 8px;
 }
 .agent-stack.rolling { animation: agent-roll 0.34s var(--ease-out); }
-.agent-bubbles { display: flex; flex-direction: column; gap: 8px; }
+.agent-stack > * { flex-shrink: 0; }
+.agent-bubbles { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .agent-bub {
   position: relative; padding: 10px 12px; border-radius: 16px; text-align: left;
   background: var(--panel-solid); border: 2px solid rgba(238, 242, 255, 0.88);
@@ -1050,8 +1052,102 @@ body.agent-dragging .agent-ball img { animation: none; }
 .agent-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.04em; }
 .agent-head-note { margin-left: auto; font-size: 10px; color: var(--muted); font-family: var(--font-mono); }
 .agent-head .card-close { position: static; margin-left: 4px; }
+.agent-head-action {
+  flex: none; padding: 4px 8px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--accent); font-size: 11px; cursor: pointer;
+}
+.agent-head-action:hover { border-color: var(--accent); background: var(--accent-soft); }
 
-/* 语音朗读：千问 TTS 预置音色库 + 一键静音（面板与气泡栈双入口同步） */
+/* 首次指引、聊天工具与公开来源搜索 */
+.agent-chat-head, .agent-widget-head {
+  display: flex; align-items: center; gap: 8px; padding: 9px 11px;
+  border: 1px solid var(--border-strong); border-radius: 18px;
+  background: var(--panel); box-shadow: var(--shadow);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.agent-chat-logo, .agent-widget-logo { width: 27px; height: 27px; flex: none; }
+.agent-chat-title, .agent-widget-title { min-width: 0; display: flex; flex: 1; flex-direction: column; gap: 2px; }
+.agent-chat-title strong, .agent-widget-title strong { font: 700 14px/1.3 var(--font-display); letter-spacing: .03em; }
+.agent-chat-title span, .agent-widget-title span { color: var(--muted); font: 9px/1.3 var(--font-mono); }
+.agent-chat-dock { display: flex; flex: none; gap: 5px; }
+.agent-chat-head .card-close, .agent-widget-head .card-close { position: static; flex: none; margin-left: 1px; }
+.agent-guide-widget {
+  position: fixed; z-index: 46; width: min(340px, calc(100vw - 16px));
+  max-height: min(560px, calc(100dvh - 16px)); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--border-strong); border-radius: 22px;
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--shadow), 0 0 38px rgba(64, 94, 255, 0.16); scrollbar-width: thin;
+}
+body.deeptime #agent-guide-widget { display: none !important; }
+.agent-guide-widget.rolling, .agent-stack.rolling { animation-name: agent-roll; }
+.agent-guide { padding: 14px; }
+.agent-guide-progress { display: flex; align-items: center; justify-content: space-between; color: var(--accent); font: 11px var(--font-mono); }
+.agent-guide-dots { display: flex; gap: 5px; }
+.agent-guide-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); }
+.agent-guide-dots i.active { width: 16px; border-radius: 999px; background: var(--accent); }
+.agent-guide h2 { margin: 12px 0 7px; font: 700 18px/1.35 var(--font-display); letter-spacing: .03em; }
+.agent-guide p { color: var(--text); font-size: 13px; line-height: 1.7; }
+.agent-guide .agent-guide-tip { margin-top: 8px; color: var(--muted); font-size: 11.5px; }
+.agent-guide-actions { display: flex; align-items: center; gap: 7px; margin-top: 14px; }
+.agent-guide-actions .btn { min-height: 36px; padding: 6px 11px; font-size: 12px; }
+.agent-voice-tools { border-top: 1px solid var(--border); }
+.agent-voice-tools .agent-voicebar { flex-wrap: wrap; padding: 10px 12px; border-bottom: 0; }
+.agent-voice-tools .agent-voice-note { flex-basis: 100%; white-space: normal; }
+
+.agent-search-form {
+  flex: none; margin: 0 4px 8px; padding: 12px;
+  border: 1px solid rgba(116, 197, 216, 0.38); border-radius: 16px;
+  background: var(--panel-solid); box-shadow: var(--shadow);
+}
+.agent-search-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.agent-search-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 10.5px; }
+.agent-search-grid .agent-search-wide { grid-column: 1 / -1; }
+.agent-search-grid input {
+  width: 100%; min-width: 0; padding: 7px 8px; color: var(--text); font: 12px var(--font);
+  background: rgba(5, 7, 11, 0.66); border: 1px solid var(--border); border-radius: 9px; outline: none;
+}
+.agent-search-grid input:focus { border-color: var(--accent); }
+.agent-search-actions { display: flex; align-items: center; gap: 7px; margin-top: 10px; }
+.agent-search-status { flex: 1; min-width: 0; color: var(--muted); font-size: 10px; line-height: 1.45; }
+.agent-search-actions .btn { flex: none; min-height: 32px; padding: 5px 10px; font-size: 11px; }
+.agent-search-close { flex: none; padding: 4px; border: 0; background: none; color: var(--muted); font-size: 11px; cursor: pointer; }
+.agent-search-close:hover { color: var(--text); }
+
+.agent-evidence {
+  width: 100%; padding: 12px; border: 1px solid rgba(116, 197, 216, 0.42); border-radius: 18px;
+  background: var(--panel-solid); box-shadow: var(--shadow);
+}
+.agent-evidence-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.agent-evidence-head h3 { margin: 0; font: 700 15px/1.4 var(--font-display); }
+.agent-evidence-head .agent-badge { margin: 2px 0 0; white-space: nowrap; color: var(--accent); }
+.agent-evidence-meta { margin: 5px 0 10px; color: var(--muted); font: 10px/1.5 var(--font-mono); }
+.agent-evidence-summary { padding: 9px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--accent-soft); }
+.agent-evidence-summary .agent-badge { margin: 0 0 4px; color: var(--accent); }
+.agent-evidence-summary p { margin: 0; font-size: 12px; line-height: 1.7; color: var(--text); white-space: pre-wrap; }
+.agent-evidence-media { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+.agent-evidence-media-link {
+  position: relative; display: block; min-height: 82px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 12px; background: rgba(5, 7, 11, 0.7);
+}
+.agent-evidence-media-link img { display: block; width: 100%; height: 96px; object-fit: cover; transition: transform var(--t-fast); }
+.agent-evidence-media-link:hover img { transform: scale(1.04); }
+.agent-evidence-media-link small { position: absolute; left: 5px; bottom: 5px; max-width: calc(100% - 10px); padding: 2px 5px; border-radius: 999px; background: rgba(5, 7, 11, 0.82); color: #fff; font-size: 8.5px; }
+.agent-evidence-media-empty { display: grid; place-items: center; height: 96px; color: var(--muted); font-size: 11px; }
+.agent-evidence-video { position: absolute; top: 5px; left: 5px; padding: 2px 6px; border-radius: 999px; background: rgba(5, 7, 11, 0.82); color: #fff; font-size: 8.5px; }
+.agent-evidence-sources { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.agent-evidence-source { display: flex; gap: 7px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); text-decoration: none; }
+.agent-evidence-source:hover { border-color: var(--accent); background: var(--accent-soft); }
+/* 站内精选资料条目没有外部链接：不给可点击的视觉暗示。 */
+.agent-evidence-source-static,
+.agent-evidence-source-static:hover { cursor: default; border-color: var(--border); background: none; }
+.agent-evidence-ref { flex: none; color: var(--accent); font: 11px var(--font-mono); }
+.agent-evidence-source strong { display: block; font-size: 11.5px; line-height: 1.45; }
+.agent-evidence-source small { display: block; margin-top: 2px; color: var(--muted); font-size: 9.5px; }
+.agent-evidence-source p { margin: 4px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.5; }
+.agent-evidence-warning { margin: 9px 0 0; color: var(--task); font-size: 10px; line-height: 1.5; }
+.agent-evidence-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+/* 语音朗读：千问 TTS 预置音色库 + 一键静音（面板、气泡栈与小组件同步） */
 .agent-voicebar {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 12px; border-bottom: 1px solid var(--border);
@@ -1124,6 +1220,13 @@ body.agent-dragging .agent-ball img { animation: none; }
 @media (max-width: 859px) {
   .agent-ball { width: 48px; height: 48px; }
   .agent-ball img { width: 27px; height: 27px; }
+  .agent-stack, .agent-guide-widget { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  .agent-chat-head, .agent-widget-head { padding: 9px 10px; gap: 7px; }
+  .agent-chat-title span, .agent-widget-title span { font-size: 8.5px; }
+  .agent-chat-dock { gap: 4px; }
+  .agent-chat-dock .agent-head-action { padding: 4px 6px; }
+  .agent-head-note { display: none; }
+  .agent-guide { padding: 12px; }
   .agent-panel { left: 8px !important; right: 8px; top: auto !important; bottom: max(8px, env(safe-area-inset-bottom)); --panel-tx: 0px; --panel-ty: 0px; width: auto; max-height: 62dvh; }
   .agent-head { touch-action: none; cursor: grab; }
   body.agent-drawer { user-select: none; }
@@ -1246,13 +1349,16 @@ body.deeptime :is(.map-status, .interaction-hint) { display: none; }
 }
 
 /* ============================================================
-   第三轮手感打磨：去黄框 / 气泡渐隐 / 按压回弹 / 悬浮球生命感 /
+   第三轮手感打磨：去黄框 / 按压回弹 / 悬浮球生命感 /
    对话后归边 / 苹果圆角 / _palette 滚动条
    ============================================================ */
 
-/* 1) 输入聚焦不再出现琥珀色方框；改用冷青柔光描边 */
-.agent-quick input:focus, .agent-quick input:focus-visible,
-.agent-inputrow input:focus, .agent-inputrow input:focus-visible { outline: none; }
+/* 1) 输入聚焦不再出现琥珀色方框；键盘聚焦保留清晰冷青描边 */
+.agent-quick input:focus, .agent-inputrow input:focus { outline: none; }
+.agent-quick input:focus-visible, .agent-inputrow input:focus-visible,
+.agent-search-grid input:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px;
+}
 .agent-quick:focus-within {
   border-color: rgba(116, 197, 216, 0.85);
   box-shadow: var(--shadow), 0 0 0 3px rgba(116, 197, 216, 0.16);
@@ -1261,10 +1367,6 @@ body.deeptime :is(.map-status, .interaction-hint) { display: none; }
 
 /* 1b) 向导展开时介绍栏保持可见可交互：气泡与卡片允许重叠，不再整卡隐去 */
 .context-card, .card-chrome { transition: opacity 0.22s var(--ease-out), visibility 0.22s; }
-
-/* 2) 气泡组整体渐隐（时长由 JS 依 timings 写入） */
-.agent-stack { transition: opacity 0.9s ease; }
-.agent-stack.fading { opacity: 0; pointer-events: none; }
 
 /* 3) 按压 0.96 缩放 + 弹簧回弹（独立 scale，不与 transform 动画冲突） */
 button { transition: scale 0.22s cubic-bezier(0.34, 1.56, 0.64, 1); }

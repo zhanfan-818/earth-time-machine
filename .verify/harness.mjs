@@ -59,10 +59,12 @@ export async function launch() {
 }
 
 export async function gotoApp(page) {
+  await page.evaluateOnNewDocument(() => localStorage.setItem('etm-guide-seen-v1', '1'));
   await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#loading.hidden', { timeout: 20000 });
   await page.click('#intro-start');
   await sleep(600);
+  await page.evaluate(() => window.__app.agent.closeBubbles());
 }
 
 export function reporter() {

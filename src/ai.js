@@ -146,10 +146,10 @@ export function initAI(app) {
         if (!current()) return;
         task.controller.signal.throwIfAborted();
         const payload = kind === 'compare'
-          ? { image, earlyDate: capture.earlyDate, lateDate: capture.lateDate }
+          ? { mode: 'vision', image, earlyDate: capture.earlyDate, lateDate: capture.lateDate }
           : kind === 'single'
-            ? { image, scene: { kind: 'single', date, label: capture.name || null } }
-            : { image, scene: { kind: 'paleo', label: paleoLabel } };
+            ? { mode: 'vision', image, scene: { kind: 'single', date, label: capture.name || null } }
+            : { mode: 'vision', image, scene: { kind: 'paleo', label: paleoLabel } };
         const res = await abortable(fetch(AI_ENDPOINT, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
           body: JSON.stringify(payload), signal: task.controller.signal,

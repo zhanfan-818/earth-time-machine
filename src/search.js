@@ -72,6 +72,7 @@ const toPlace = (f, q) => ({
 });
 
 async function photonFeatures(q, signal, limit) {
+  signal?.throwIfAborted();
   const res = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${limit}`, { signal });
   if (!res.ok) throw new Error('搜索服务不可用');
   const json = await res.json();

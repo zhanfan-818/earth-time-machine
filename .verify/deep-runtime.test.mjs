@@ -223,7 +223,7 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
         triggerRepaint() { emit('render'); },
         getMaxZoom: () => maxZoom, setMaxZoom(value) { maxZoom = value; },
         getPadding: () => ({ top: 0, left: 0, right: 0, bottom: 0 }), setPadding() {},
-        getCenter: () => ({ toArray: () => [...camera.center] }), getZoom: () => camera.zoom,
+        getCenter: () => ({ lng: camera.center[0], lat: camera.center[1], toArray: () => [...camera.center] }), getZoom: () => camera.zoom,
         project: ([lng, lat]) => { const s = 256 * Math.pow(2, camera.zoom) / 360; return { x: innerWidth / 2 + (lng - camera.center[0]) * s, y: innerHeight / 2 - (lat - camera.center[1]) * s }; },
         unproject: ([x, y]) => { const s = 256 * Math.pow(2, camera.zoom) / 360; return { lng: camera.center[0] + (x - innerWidth / 2) / s, lat: camera.center[1] - (y - innerHeight / 2) / s }; },
         getBearing: () => camera.bearing, getPitch: () => camera.pitch,
@@ -353,8 +353,40 @@ test('深时交互：事务切图、事件可达性、播放与相机生命周�
       check(!$('#deep-play').classList.contains('playing'), '恢复可见后不意外自动播放');
       app.deepCommentary(content.PERIODS[0]);
       check(app.aiCancelled && app.aiCalls?.length === 1 && app.aiCalls[0].paleo === content.PERIODS[0], '深时讲解取消旧请求并转发真 AI（paleo 场景）');
-      app.deepGlobe(); await time.tick(2000);
-      check(camera.zoom === 1.35 && camera.pitch === 0, '全球入口复用深时全景相机');
+      app.deepGlobe();
+      const globeFrame = { pitch: camera.pitch, bearing: camera.bearing, moving: map.isMoving() };
+      check(globeFrame.pitch === 0 && globeFrame.bearing === 0 && globeFrame.moving, '全球入口以正俯视、零方位启动相机动画');
+      await time.tick(2000);
+      const vw = innerWidth, vh = innerHeight, gap = 16;
+      let freeLeft = gap, freeRight = vw - gap, freeTop = gap, freeBottom = vh - gap;
+      const topbar = document.querySelector('.topbar');
+      if (topbar) freeTop = Math.max(freeTop, topbar.getBoundingClientRect().bottom + 8);
+      const sidebar = document.querySelector('.sidebar');
+      if (sidebar && !sidebar.classList.contains('collapsed')) {
+        const r = sidebar.getBoundingClientRect();
+        if (r.width > 40 && r.right < vw * 0.6) freeLeft = Math.max(freeLeft, r.right + gap);
+      }
+      const tools = document.querySelector('.tools');
+      if (tools && !tools.classList.contains('hidden') && !tools.classList.contains('docked')) {
+        const r = tools.getBoundingClientRect();
+        if (r.width > 20 && r.height > 20) {
+          if (r.width > r.height) {
+            if (r.top + r.height / 2 <= vh / 2) freeTop = Math.max(freeTop, r.bottom + gap);
+            else freeBottom = Math.min(freeBottom, r.top - gap);
+          } else if (r.left + r.width / 2 <= vw / 2) freeLeft = Math.max(freeLeft, r.right + gap);
+          else freeRight = Math.min(freeRight, r.left - gap);
+        }
+      }
+      const deepBar = document.getElementById('deeptime-bar');
+      if (!deepBar.classList.contains('hidden')) freeBottom = Math.min(freeBottom, deepBar.getBoundingClientRect().top - gap);
+      if (freeRight - freeLeft < 200) { freeLeft = gap; freeRight = vw - gap; }
+      if (freeBottom - freeTop < 200) { freeTop = gap; freeBottom = vh - gap; }
+      const fitted = app.deepCamera(), projected = map.project(fitted.center);
+      const fitError = Math.hypot(projected.x - (freeLeft + freeRight) / 2, projected.y - (freeTop + freeBottom) / 2);
+      check(fitted.offset[0] === 0 && fitted.offset[1] === 0 && fitError < 8 && fitted.zoom === camera.zoom,
+        `deepFit 将球心置于自由画布中心（误差 ${fitError.toFixed(2)}px；${JSON.stringify({ fitted, projected, free: [freeLeft, freeRight, freeTop, freeBottom] })}）`);
+      check(camera.pitch === 0, '全球入口相机保持正俯视');
+      check(!map.isMoving(), '全球入口相机动画已完成');
       const late = hold('t0390'); app.gotoPeriod('devonian'); await flush();
       hidden = true; document.dispatchEvent(new Event('visibilitychange'));
       check(calls.at(-1).signal.aborted, '隐藏页面会取消待载会话');

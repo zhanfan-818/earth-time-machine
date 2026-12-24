@@ -27,38 +27,49 @@ export function initVoice(app) {
   const ball = document.getElementById('agent-ball');
   const panel = document.getElementById('agent-panel');
   const stack = document.getElementById('agent-stack');
+  const voiceTools = document.getElementById('agent-voice-tools');
 
   const makeToggle = mini => el('button', {
     class: 'agent-voice-toggle' + (mini ? ' mini' : ''), type: 'button',
     onclick: () => setOn(!on)
   });
-  const toggle = makeToggle(false), miniToggle = makeToggle(true);
-  const select = el('select', {
-    class: 'agent-voice-select', 'aria-label': '千问语音音色',
-    onchange: () => { voice = select.value; localStorage.setItem(VOICE_KEY, voice); sync(); }
-  }, VOICES.map(v => el('option', { value: v.id, text: v.label })));
-  select.value = voice;
+  const makeSelect = () => {
+    const node = el('select', {
+      class: 'agent-voice-select', 'aria-label': '千问语音音色',
+      onchange: () => { voice = node.value; localStorage.setItem(VOICE_KEY, voice); sync(); }
+    }, VOICES.map(v => el('option', { value: v.id, text: v.label })));
+    node.value = voice;
+    return node;
+  };
+  const toggle = makeToggle(false), miniToggle = makeToggle(true), widgetToggle = makeToggle(false);
+  const select = makeSelect(), widgetSelect = makeSelect();
   const note = el('span', { class: 'agent-voice-note' });
   const miniNote = el('span', { class: 'agent-voice-note' });
+  const widgetNote = el('span', { class: 'agent-voice-note' });
 
   panel.querySelector('.agent-head').insertAdjacentElement('afterend',
     el('div', { class: 'agent-voicebar', role: 'group', 'aria-label': '语音朗读控制' }, [toggle, select, note]));
-  stack.prepend(el('div', { class: 'agent-voicebar mini', role: 'group', 'aria-label': '语音朗读控制' }, [miniToggle, miniNote]));
+  stack.querySelector('.agent-chat-head').insertAdjacentElement('afterend',
+    el('div', { class: 'agent-voicebar mini', role: 'group', 'aria-label': '语音朗读控制' }, [miniToggle, miniNote]));
+  voiceTools.appendChild(el('div', { class: 'agent-voicebar', role: 'group', 'aria-label': '语音朗读控制' }, [widgetToggle, widgetSelect, widgetNote]));
 
   function sync() {
-    for (const b of [toggle, miniToggle]) {
-      b.innerHTML = (on ? ICON_ON : ICON_OFF) + (b === toggle ? `<span>${on ? '语音开' : '静音'}</span>` : '');
+    for (const b of [toggle, miniToggle, widgetToggle]) {
+      b.innerHTML = (on ? ICON_ON : ICON_OFF) + (b.classList.contains('mini') ? '' : `<span>${on ? '语音开' : '静音'}</span>`);
       b.setAttribute('aria-pressed', String(on));
       b.setAttribute('aria-label', on ? '关闭语音朗读' : '开启语音朗读');
       b.title = on ? '点击静音（立即停止朗读）' : '点击开启语音朗读';
       b.classList.toggle('muted', !on);
     }
-    select.value = voice;
-    select.disabled = !on;
+    for (const node of [select, widgetSelect]) {
+      node.value = voice;
+      node.disabled = !on;
+    }
     const label = speaking
       ? (engine === 'qwen' ? '千问语音朗读中…' : '浏览器本地语音朗读中…')
       : (on ? (engine === 'unavailable' ? '语音暂不可用' : '千问 TTS 音色库 · 7 音色') : '已静音');
     note.textContent = label;
+    widgetNote.textContent = label;
     miniNote.textContent = speaking ? (engine === 'qwen' ? '朗读中…' : '本地语音…') : (on ? '语音开' : '静音');
     ball.classList.toggle('speaking', speaking);
     ball.setAttribute('aria-label', speaking ? '千问时光向导：正在语音朗读' : '千问时光向导：左键气泡对话，右键完整聊天框，可拖动到任意位置');
@@ -102,13 +113,17 @@ export function initVoice(app) {
     const my = ++seq;
     source = src;
     speaking = true; engine = 'qwen'; sync();
-    controller = new AbortController();
-    const timer = setTimeout(() => controller?.abort(), 20000);
+    const requestController = new AbortController();
+    const { signal } = requestController;
+    controller = requestController;
+    const timer = setTimeout(() => {
+      if (my === seq) requestController.abort();
+    }, 20000);
     (async () => {
       try {
         const res = await fetch(ENDPOINT, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-          body: JSON.stringify({ mode: 'tts', text: clean, voice }), signal: controller.signal,
+          body: JSON.stringify({ mode: 'tts', text: clean, voice }), signal,
         });
         const j = await res.json();
         if (my !== seq) return;
