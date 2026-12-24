@@ -3,6 +3,15 @@
   "private": true,
   "version": "1.0.0",
   "description": "地球时光机 — 可触摸的地球记忆：全球卫星影像十年变迁探索教具",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zhanfan-818/earth-time-machine.git"
+  },
+  "homepage": "https://earth-time-machine-jr8j745q9pi.qoder.zone",
+  "engines": {
+    "node": ">=20.19"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

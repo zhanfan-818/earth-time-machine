@@ -74,6 +74,7 @@ npm install
 npm run dev        # 启动 Vite 开发服务器
 npm run build      # 产物输出到 dist/
 npm run preview    # 预览构建结果
+npm test           # 单元 / 回归测试（Node 22+，无需浏览器）
 ```
 
 AI 解说依赖环境变量 `DASHSCOPE_API_KEY`（通过 Qoder Sites Settings 或本地环境注入，源码仅以 `Deno.env.get` 读取，不写入仓库）；未配置时相关功能自动降级，其余功能不受影响。
@@ -99,6 +100,10 @@ AI 解说依赖环境变量 `DASHSCOPE_API_KEY`（通过 Qoder Sites Settings �
 - 传奇航线标注「公开史料复原示意」。
 - 生物复原图来自 Wikimedia Commons 并逐幅署名。
 - AI 生成内容（AI 解说、冥古宙 / 太古宙理论模型复原贴图、AI 标注讲解）一律明示。
+
+## 参与贡献
+
+欢迎提 Issue 或 PR：开发方式、提交约定与内容红线见 [CONTRIBUTING.md](CONTRIBUTING.md)；参与本项目即表示遵守 [行为准则](CODE_OF_CONDUCT.md)；安全漏洞请按 [SECURITY.md](SECURITY.md) 私密报告。CI 在每次 push / PR 时自动执行构建与 `npm test`。
 
 ## 许可证
 
